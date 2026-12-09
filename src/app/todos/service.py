@@ -10,12 +10,12 @@ class TodoService:
     def __init__(self, repository: TodoRepository) -> None:
         self._repository: TodoRepository = repository
 
-    async def get_all(self) -> list[TodoRead]:
-        todos: list[Todo] = await self._repository.get_all()
+    def get_all(self) -> list[TodoRead]:
+        todos: list[Todo] = self._repository.get_all()
         return [self._to_schema(todo) for todo in todos]
 
-    async def get_by_id(self, todo_id: UUID) -> TodoRead:
-        todo = await self._repository.get_by_id(todo_id)
+    def get_by_id(self, todo_id: UUID) -> TodoRead:
+        todo = self._repository.get_by_id(todo_id)
         if todo is None:
             raise NotFoundError(f"Todo {todo_id} does not exist.")
         return self._to_schema(todo)
