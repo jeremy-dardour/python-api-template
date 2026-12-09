@@ -1,5 +1,6 @@
 # pyright: reportAny=false, reportUnusedFunction=false
 from collections.abc import AsyncGenerator
+from json import dumps
 from uuid import UUID
 
 import pytest
@@ -185,6 +186,13 @@ class TestUnhandledError:
 
 
 class TestHTTPException:
+    async def test_unmatched_route_returns_problem_detail(self, client: AsyncClient) -> None:
+        response = await client.get("/does-not-exist")
+
+        assert response.status_code == 404
+        assert response.headers["content-type"] == PROBLEM_JSON
+        assert response.json()["instance"] == "/does-not-exist"
+
     async def test_returns_problem_detail(self, error_client: AsyncClient) -> None:
         response = await error_client.get("/http-exception")
 
@@ -218,3 +226,26 @@ class TestDomainErrorIsAbstract:
     def test_cannot_instantiate_directly(self) -> None:
         with pytest.raises(TypeError):
             _ = DomainError("should fail")
+
+
+class TestProblemDetailsOpenAPI:
+    async def test_todo_errors_document_schema_under_problem_media_type(self, client: AsyncClient) -> None:
+        response = await client.get("/openapi.json")
+
+        assert response.status_code == 200
+        document = response.json()
+        responses = document["paths"]["/api/v1/todos/{todo_id}"]["get"]["responses"]
+        for code in ("404", "422"):
+            content = responses[code]["content"]
+            assert set(content) == {PROBLEM_JSON}
+            schema = content[PROBLEM_JSON]["schema"]
+            assert {"title", "status", "detail"} <= set(schema["required"])
+            assert '"$ref"' not in dumps(schema)
+
+        validation_schema = responses["422"]["content"][PROBLEM_JSON]["schema"]
+        assert "errors" in validation_schema["required"]
+        errors = validation_schema["properties"]["errors"]
+        assert errors["type"] == "array"
+        assert set(errors["items"]["required"]) == {"field", "message", "type"}
+
+        assert set(responses["200"]["content"]) == {"application/json"}

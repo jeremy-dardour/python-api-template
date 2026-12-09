@@ -1,4 +1,9 @@
+from typing import cast
+
 from pydantic import BaseModel
+from pydantic.json_schema import JsonSchemaValue
+
+PROBLEM_JSON = "application/problem+json"
 
 
 class ProblemDetail(BaseModel):
@@ -19,25 +24,34 @@ class ValidationProblemDetail(ProblemDetail):
     errors: list[FieldError]
 
 
+def _validation_problem_schema() -> JsonSchemaValue:
+    schema = ValidationProblemDetail.model_json_schema(mode="serialization")
+    # Inline the only nested model so the response has no document-level reference.
+    properties = cast("dict[str, JsonSchemaValue]", schema["properties"])
+    properties["errors"]["items"] = FieldError.model_json_schema(mode="serialization")
+    del schema["$defs"]
+    return schema
+
+
 NOT_FOUND_RESPONSE_EXAMPLE: dict[str, object] = {
-    "model": ProblemDetail,
     "content": {
-        "application/problem+json": {
+        PROBLEM_JSON: {
+            "schema": ProblemDetail.model_json_schema(mode="serialization"),
             "example": {
                 "type": "about:blank",
                 "title": "Not Found",
                 "status": 404,
                 "detail": "Resource does not exist.",
                 "instance": "/api/v1/resource/123",
-            }
+            },
         }
     },
 }
 
 VALIDATION_ERROR_RESPONSE_EXAMPLE: dict[str, object] = {
-    "model": ValidationProblemDetail,
     "content": {
-        "application/problem+json": {
+        PROBLEM_JSON: {
+            "schema": _validation_problem_schema(),
             "example": {
                 "type": "about:blank",
                 "title": "Validation Error",
@@ -51,7 +65,7 @@ VALIDATION_ERROR_RESPONSE_EXAMPLE: dict[str, object] = {
                         "type": "missing",
                     }
                 ],
-            }
+            },
         }
     },
 }
