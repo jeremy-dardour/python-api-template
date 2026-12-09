@@ -12,12 +12,12 @@ Endpoints return Pydantic models directly. No envelope.
 
 ```python
 @router.get("/{todo_id}")
-async def get_todo(todo_id: UUID, service: TodoServiceDep) -> TodoRead:
-    return await service.get_by_id(todo_id)
+def get_todo(todo_id: UUID, service: TodoServiceDep) -> TodoRead:
+    return service.get_by_id(todo_id)
 
 @router.get("")
-async def get_todos(service: TodoServiceDep) -> list[TodoRead]:
-    return await service.get_all()
+def get_todos(service: TodoServiceDep) -> list[TodoRead]:
+    return service.get_all()
 ```
 
 ## Paginated list responses

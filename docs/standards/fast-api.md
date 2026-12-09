@@ -50,8 +50,8 @@ TodoServiceDep = Annotated[TodoService, Depends(get_todo_service)]
 
 # router.py — no construction
 @router.get("")
-async def get_todos(service: TodoServiceDep) -> list[TodoRead]:
-    return await service.get_all()
+def get_todos(service: TodoServiceDep) -> list[TodoRead]:
+    return service.get_all()
 ```
 
 ### Rules

@@ -9,10 +9,10 @@ class TodoRepository:
     def __init__(self, csv_path: Path) -> None:
         self._csv_path: Path = csv_path
 
-    async def get_all(self) -> list[Todo]:
+    def get_all(self) -> list[Todo]:
         return self._read_all()
 
-    async def get_by_id(self, todo_id: UUID) -> Todo | None:
+    def get_by_id(self, todo_id: UUID) -> Todo | None:
         for todo in self._read_all():
             if todo.id == todo_id:
                 return todo
