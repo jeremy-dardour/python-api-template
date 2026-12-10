@@ -2,7 +2,7 @@ from functools import lru_cache
 from typing import Annotated, ClassVar
 
 from fastapi import Depends
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     debug: bool = False
     api_prefix: str = "/api/v1"
     log_level: str = "INFO"  # DEBUG | INFO | WARNING | ERROR | CRITICAL
+
+    database_url: SecretStr = SecretStr("postgresql+psycopg://localhost/todos")
 
     # CORS
     cors_origins: list[str] = []

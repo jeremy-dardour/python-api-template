@@ -1,31 +1,19 @@
-import csv
-from pathlib import Path
 from uuid import UUID
 
-from app.todos.models import Todo, TodoStatus
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.todos.models import Todo
 
 
 class TodoRepository:
-    def __init__(self, csv_path: Path) -> None:
-        self._csv_path: Path = csv_path
+    def __init__(self, session: Session) -> None:
+        self._session: Session = session
 
-    async def get_all(self) -> list[Todo]:
-        return self._read_all()
+    def get_all(self) -> list[Todo]:
+        """Read todos in display order."""
+        return list(self._session.scalars(select(Todo).order_by(Todo.position, Todo.id)))
 
-    async def get_by_id(self, todo_id: UUID) -> Todo | None:
-        for todo in self._read_all():
-            if todo.id == todo_id:
-                return todo
-        return None
-
-    def _read_all(self) -> list[Todo]:
-        with self._csv_path.open(newline="") as csv_file:
-            reader = csv.DictReader(csv_file)
-            return [
-                Todo(
-                    id=UUID(row["id"]),
-                    name=row["name"],
-                    status=TodoStatus(row["status"]),
-                )
-                for row in reader
-            ]
+    def get_by_id(self, todo_id: UUID) -> Todo | None:
+        """Find a todo by primary key."""
+        return self._session.get(Todo, todo_id)

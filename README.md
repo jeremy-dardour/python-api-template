@@ -5,6 +5,7 @@ Personal template for Python API projects.
 ## What's included
 
 - FastAPI app with a feature-based structure
+- PostgreSQL via SQLAlchemy, Psycopg, and Alembic
 - Configuration via `pydantic-settings`
 - Health and readiness endpoints (`/health`, `/ready`)
 - Structured JSON logging with request correlation (`request_id`) and service metadata
@@ -17,7 +18,6 @@ Personal template for Python API projects.
 
 ## Not included (yet)
 
-- Database, ORM, and migrations
 - Authentication and authorization
 - Rate limiting
 - Observability (tracing and metrics, e.g. OpenTelemetry)
@@ -53,7 +53,18 @@ Install [just](https://just.systems/man/en/installation.html).
 just setup
 ```
 
-This installs dependencies and registers the pre-commit hooks.
+This installs dependencies and registers the pre-commit hooks. For local PostgreSQL, start Docker and run:
+
+```bash
+cp -n .env.example .env
+just db-up
+just migrate
+just dev
+```
+
+Set `DATABASE_URL` to a PostgreSQL connection URL with the `postgresql+psycopg` scheme. The example uses port 5441 on localhost. In deployment, supply the URL through the environment and run `.venv/bin/alembic upgrade head` once before starting workers. The initial migration imports IDs, statuses, and row order from `data/todos.csv`; keep any customized file in place for the first upgrade. Use `uv run alembic revision --autogenerate -m "description"` to draft subsequent schema changes and review the generated migration.
+
+`/health` checks the process. `/ready` also checks access to the migrated todos table and returns 503 when storage is unavailable. The test suite migrates a fresh temporary SQLite database for each API client.
 
 ## Running Commands
 

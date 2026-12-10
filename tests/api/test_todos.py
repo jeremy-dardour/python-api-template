@@ -17,3 +17,15 @@ class TestGetTodosList:
         assert todos[0].name == "Buy groceries"
         assert todos[0].status == "pending"
         assert todos[0].id is not None
+
+
+async def test_lookup_preserves_existing_identifier(client: AsyncClient) -> None:
+    response = await client.get("/api/v1/todos/3f2504e0-4f89-11d3-9a0c-0305e82c3301")
+    assert response.status_code == 200
+    assert response.json()["name"] == "Buy groceries"
+
+
+async def test_unknown_identifier_returns_problem_detail(client: AsyncClient) -> None:
+    response = await client.get("/api/v1/todos/00000000-0000-0000-0000-000000000000")
+    assert response.status_code == 404
+    assert response.headers["content-type"] == "application/problem+json"

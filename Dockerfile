@@ -27,6 +27,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # README.md is required because pyproject sets it as the project `readme`.
 COPY README.md ./
 COPY src/ src/
+COPY alembic.ini ./
+COPY migrations/ migrations/
+COPY data/todos.csv data/todos.csv
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 

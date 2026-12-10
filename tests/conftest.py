@@ -1,6 +1,9 @@
 from collections.abc import AsyncGenerator, Generator
+from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
 
 from app.core.config import Settings, get_settings
@@ -11,12 +14,26 @@ from app.main import app
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture(name="_database")
+def migrated_database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[None]:
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'test.db'}")
+    get_settings.cache_clear()
+    try:
+        command.upgrade(Config("alembic.ini"), "head")
+        yield
+    finally:
+        get_settings.cache_clear()
+
+
 @pytest.fixture
-async def client() -> AsyncGenerator[AsyncClient]:
-    async with AsyncClient(
-        transport=ASGITransport(app=app),
-        base_url="http://test",
-    ) as ac:
+async def client(_database: None) -> AsyncGenerator[AsyncClient]:
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+        ) as ac,
+    ):
         yield ac
 
 
