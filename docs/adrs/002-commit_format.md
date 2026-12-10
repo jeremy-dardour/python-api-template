@@ -1,16 +1,19 @@
-# 002 — Commit Format: Conventional Commits
+# ADR 002: Conventional Commits
 
-- **Decision**: Conventional Commits
-- **Date**: 2026-06-05
+**Status:** Accepted (2026-06-05)
 
-## Problem
+## Context
 
-Without a convention, git history fills with "fix stuff", "update", and "wip" messages. What changed, why, and when
-becomes impossible to answer from the log. Changelogs cannot be generated automatically and PRs are harder to review.
+Reviewers need to identify the purpose of a change from the project history.
+
+## Decision
+
+Use Conventional Commits and scope each commit to one concern.
 
 ## Rationale
 
-Standardized commit messages enable automated changelog generation, make the history scannable by type, and are enforced
-consistently by the `/commit` project skill.
+Typed subjects are easy to scan and support automated changelogs.
 
-See [standards/commit-format.md](../standards/commit-format.md) for the full spec.
+## Consequences
+
+Contributors follow the [commit standard](../standards/commit-format.md) when naming commits.

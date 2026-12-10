@@ -1,27 +1,19 @@
-# NNN — Topic: Decision
+# ADR NNN: Decision title
 
-- **Decision**: What was chosen
-- **Date**: YYYY-MM-DD
+**Status:** Proposed (YYYY-MM-DD)
 
-## Problem
+## Context
 
-Explanation of the problem that make this decision necessary
+Describe the constraint or problem that required a choice.
 
-## Alternatives considered
-list alternatives with one measure or popularity . usage (github start - dowloads per month...)
--
+## Decision
+
+State the chosen approach and its scope. Link any earlier decision this one supersedes.
 
 ## Rationale
 
--
-
-## Rejected alternatives
-
-- **Alternative**: Why it was rejected.
+Explain the deciding tradeoff. Mention an alternative when it clarifies the choice.
 
 ## Consequences
 
--
-Record of architectural and tooling choices made for this template.
-
----
+Describe the practical cost or constraint and, when relevant, a concrete reason to revisit the decision.

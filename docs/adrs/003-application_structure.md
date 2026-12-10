@@ -1,36 +1,21 @@
-# 003 — Application Structure: Layer-based
+# ADR 003: Group the application by technical layer
 
-- **Decision**: Layer-based structure
-- **Date**: 2026-06-05
+**Status:** Accepted (2026-06-05)
 
-## Problem
+**Superseded by:** [ADR 010](010-application_structure_feature_based.md)
 
-An unstructured project develops coupling quickly -- routes that contain SQL, business logic scattered across files, no
-clear ownership of where each concern lives. Without an upfront organizing principle the codebase becomes hard to
-navigate, test, and hand off.
+## Context
 
-## Alternatives considered
+The first version had few domains and needed a predictable project layout.
 
-- Feature-based structure (vertical slices per domain)
+## Decision
+
+Group routes, services and repositories in separate top-level directories.
 
 ## Rationale
 
-- Layer-based structure is the natural starting point for a generic API template: the domains are unknown, so organizing
-  by technical responsibility (routing, business logic, data access) is the only stable axis.
-- Enforces clear dependency direction: routers call services, services call repositories, no cross-layer bypasses.
-- Lower cognitive overhead when the number of domains is small -- feature slices add indirection without benefit at that
-  scale.
-- Re-evaluate toward feature-based if the app grows beyond ~5 domains, at which point the horizontal layers become
-  harder to navigate than vertical slices.
-
-## Rejected alternatives
-
-- **Feature-based**: Better for large, domain-rich apps but introduces upfront structure that is speculative for a
-  blank-slate template.
+A technical layer gave each class of responsibility a stable home before domains were known.
 
 ## Consequences
 
-- Source lives under `src/app/` organized as: `routers/`, `services/`, `repositories/`, `schemas/`, `models/`, `core/`.
-- Each layer has strict "must not contain" rules -- see [standards/structure.md](../standards/structure.md).
-- When a domain grows complex enough that its layer files dwarf all others, that is the signal to extract it into a
-  feature slice.
+Working on one feature requires visiting several directories. ADR 010 later changed the grouping.
