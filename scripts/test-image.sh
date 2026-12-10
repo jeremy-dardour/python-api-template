@@ -12,8 +12,18 @@ trap '"${compose[@]}" down -v --rmi local' EXIT
 "${compose[@]}" up -d --wait api
 "${compose[@]}" exec -T api .venv/bin/python - <<'PY'
 import json
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
+with urlopen("http://localhost:8000/ready", timeout=3) as response:
+    assert response.status == 200
+for path in ("/docs", "/redoc", "/openapi.json"):
+    try:
+        urlopen("http://localhost:8000" + path, timeout=3).close()
+    except HTTPError as error:
+        assert error.code == 404
+    else:
+        raise AssertionError(f"Production image exposed {path}")
 with urlopen("http://localhost:8000/api/v1/todos", timeout=3) as response:
     todos = json.load(response)
 assert todos, "The initial migration must import the todo dataset"

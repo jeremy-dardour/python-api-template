@@ -8,7 +8,8 @@ COPY --from=ghcr.io/astral-sh/uv:0.6.13 /uv /usr/local/bin/uv
 # UV_COMPILE_BYTECODE: precompile during the build for faster cold starts.
 # UV_LINK_MODE=copy: avoid hardlink warnings when installing from the build cache mount.
 # UV_PYTHON_DOWNLOADS=0: never fetch a managed Python; use the image interpreter.
-ENV PYTHONUNBUFFERED=1 \
+ENV ENVIRONMENT=production \
+    PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
