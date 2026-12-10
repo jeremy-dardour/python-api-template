@@ -64,5 +64,8 @@ migrate:
 seed path *args:
     uv run --locked python "$@"
 
+migration-generate message:
+    uv run alembic revision --autogenerate -m {{quote(message)}}
+
 test-image:
     bash scripts/test-image.sh
