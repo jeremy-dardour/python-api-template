@@ -90,7 +90,8 @@ TDD workflow, and per-layer responsibilities are documented in
 just test           # run the whole suite
 just test-unit      # unit tests only
 just test-api       # API (black box) tests only
-just test-coverage  # whole suite with a term-missing coverage report
+just test-coverage  # coverage plus the PostgreSQL image test (Docker required)
+just test-image     # exercise the production image against disposable PostgreSQL
 ```
 
 Coverage is measured against the `app` package via `pytest-cov`. The recipes treat
