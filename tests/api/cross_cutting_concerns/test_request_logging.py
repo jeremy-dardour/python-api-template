@@ -10,7 +10,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.core.config import get_settings
 from app.core.exception_handlers import register_exception_handlers
-from app.core.middleware import RequestLoggingMiddleware
+from app.core.middleware import RequestLoggingMiddleware, SecurityHeadersMiddleware
 
 # capture_logs() strips the processor chain, so contextvar-bound keys (request_id) are dropped.
 # Re-adding merge_contextvars surfaces them for assertions.
@@ -42,6 +42,7 @@ async def error_client() -> AsyncGenerator[AsyncClient]:
     # needs a standalone app with a /boom route. raise_app_exceptions=False lets us observe the
     # rendered 500 instead of having the test client re-raise.
     app = FastAPI()
+    app.add_middleware(SecurityHeadersMiddleware, environment="production")
     app.add_middleware(RequestLoggingMiddleware)
     register_exception_handlers(app)
 
@@ -117,3 +118,22 @@ async def test_logs_carry_service_metadata(
     assert settings.app_version in output
     # environment is a deployment fact tagged by the log shipper, never self-reported by the app.
     assert "environment" not in output
+
+
+@pytest.mark.parametrize("incoming", [None, "client-trace-id"])
+async def test_crash_returns_correlation_and_security_headers(error_client: AsyncClient, incoming: str | None) -> None:
+    with structlog.testing.capture_logs(processors=CAPTURE_CONTEXTVARS) as logs:
+        response = await error_client.get("/boom", headers={"X-Request-ID": incoming} if incoming else {})
+
+    assert response.status_code == 500
+    request_id = response.headers["X-Request-ID"]
+    if incoming:
+        assert request_id == incoming
+    else:
+        assert uuid.UUID(request_id).version == 4
+    assert {entry["request_id"] for entry in logs if entry["event"] in {"request", "unhandled_error"}} == {request_id}
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+    assert response.headers["X-XSS-Protection"] == "0"
+    assert response.headers["Content-Security-Policy"] == "default-src 'none'"
+    assert response.headers["Strict-Transport-Security"] == "max-age=63072000; includeSubDomains"
