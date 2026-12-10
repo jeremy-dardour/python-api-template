@@ -49,10 +49,14 @@ test-api:
 
 test-coverage:
     #!/usr/bin/env bash
-    uv run pytest tests/ --cov=app --cov-report=term-missing --cov-fail-under=90; ret=$?; [[ $ret -eq 0 || $ret -eq 5 ]]
+    uv run pytest tests/ --cov=app --cov-report=term-missing --cov-fail-under=90; ret=$?; [[ $ret -eq 0 || $ret -eq 5 ]] || exit "$ret"
+    just test-image
 
 db-up:
     docker compose up -d --wait db
 
 migrate:
     uv run alembic upgrade head
+
+test-image:
+    bash scripts/test-image.sh

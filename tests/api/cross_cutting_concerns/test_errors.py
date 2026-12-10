@@ -193,6 +193,13 @@ class TestHTTPException:
         assert response.headers["content-type"] == PROBLEM_JSON
         assert response.json()["instance"] == "/does-not-exist"
 
+    async def test_unsupported_method_preserves_allow_header(self, client: AsyncClient) -> None:
+        response = await client.post("/health")
+
+        assert response.status_code == 405
+        assert response.headers["content-type"] == PROBLEM_JSON
+        assert "GET" in response.headers["allow"]
+
     async def test_returns_problem_detail(self, error_client: AsyncClient) -> None:
         response = await error_client.get("/http-exception")
 
