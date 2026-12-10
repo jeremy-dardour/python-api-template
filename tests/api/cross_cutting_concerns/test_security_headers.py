@@ -45,3 +45,10 @@ async def test_hsts_present_in_production(production_client: AsyncClient) -> Non
     response = await production_client.get("/test")
 
     assert response.headers["Strict-Transport-Security"] == "max-age=63072000; includeSubDomains"
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/docs/oauth2-redirect"])
+async def test_interactive_documentation_can_run_its_scripts(client: AsyncClient, path: str) -> None:
+    response = await client.get(path)
+    assert response.status_code == 200
+    assert "script-src 'unsafe-inline' https://cdn.jsdelivr.net" in response.headers["content-security-policy"]

@@ -1,7 +1,7 @@
 import time
 import uuid
 from http import HTTPStatus
-from typing import override
+from typing import cast, override
 
 import structlog
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
@@ -57,7 +57,20 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "0"
-        response.headers["Content-Security-Policy"] = "default-src 'none'"
+        policy = "default-src 'none'"
+        if (
+            self.environment != "production"
+            and request.url.path.removeprefix(cast("str", request.scope.get("root_path", "")))
+            in {"/docs", "/docs/oauth2-redirect", "/redoc"}
+            and response.headers.get("content-type", "").startswith("text/html")
+        ):
+            policy += (
+                "; script-src 'unsafe-inline' https://cdn.jsdelivr.net"
+                "; style-src 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com"
+                "; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://fastapi.tiangolo.com"
+                "; connect-src 'self'; worker-src blob:"
+            )
+        response.headers["Content-Security-Policy"] = policy
         if self.environment == "production":
             response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
         return response
