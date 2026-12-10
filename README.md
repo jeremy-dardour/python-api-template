@@ -94,9 +94,7 @@ just test-coverage  # coverage plus the PostgreSQL image test (Docker required)
 just test-image     # exercise the production image against disposable PostgreSQL
 ```
 
-Coverage is measured against the `app` package via `pytest-cov`. The recipes treat
-"no tests collected" (pytest exit code 5) as success, so an empty test directory does not
-fail the run.
+Coverage is measured against the `app` package via `pytest-cov`.
 
 ## CI
 
