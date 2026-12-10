@@ -45,9 +45,9 @@ The template had no structured logging. Enterprise consumers need machine-parsea
 ## Consequences
 
 - `app.core.logging.setup_logging(json_output=...)` configures structlog and routes stdlib logs through `ProcessorFormatter`; called once at startup with `json_output = environment == "production"`
-- `RequestLoggingMiddleware` binds `request_id`, echoes it on the response `X-Request-ID` header (happy path), and logs one `request` event per request with method, path, status, and `duration_ms`
+- `RequestLoggingMiddleware` binds `request_id`, echoes it on the response `X-Request-ID` header, and logs one `request` event per request with method, path, status, and `duration_ms`
 - `request_id` is present on handled and unhandled error logs because the binding survives exception propagation
-- The `X-Request-ID` response header is set only on non-crash responses; the access log line is universal
+- Error handling also applies the request ID header to unhandled error responses
 - Cross-cutting tests assert correlation by re-adding `merge_contextvars` to `capture_logs(processors=...)`, since `capture_logs` strips the processor chain
 
 ---

@@ -16,9 +16,9 @@ Conventional Commits.
 
 | Type       | Use for                                         |
 |------------|-------------------------------------------------|
-| `feat`     | New feature or capability                       |
+| `feat`     | A capability or tool shipped by the template    |
 | `fix`      | Bug fix                                         |
-| `chore`    | Tooling, deps, config (no production code)      |
+| `chore`    | Maintenance such as routine dependency updates  |
 | `refactor` | Restructuring without behavior change           |
 | `test`     | Adding or updating tests                        |
 | `docs`     | Documentation only                              |
@@ -35,11 +35,13 @@ Optional. Component affected: `auth`, `logging`, `db`, `config`, etc. Omit for c
 - Imperative mood: "add rate limiting" not "added" or "adds"
 - No period at the end
 - 72 chars max
+- Keep each commit scoped to one concern
+- Omit co-author trailers
 
 ## Examples
 
 ```
-chore: initialize project with uv
+feat(tooling): configure uv for the template
 feat(logging): add structured JSON logging
 fix(config): handle missing env vars at startup
 ci: add GitHub Actions workflow

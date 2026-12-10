@@ -16,4 +16,3 @@ tests/
 .ruff_cache/
 .pytest_cache/
 .coverage
-scratchpad.md

@@ -24,9 +24,10 @@ The [prek pre-commit hooks](009-pre_commit_hooks.md) enforce quality locally, bu
 
 ## Consequences
 
-- [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs lint, format, type-check, and test+coverage on `pull_request` and on pushes to `main`.
+- [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs lint, format, type-check, and coverage and the PostgreSQL release-image test on `pull_request` and on pushes to `main`.
 - Per-job setup is factored into the composite action [`.github/actions/setup`](../../.github/actions/setup/action.yml).
 - Cost is controlled via run cancellation on superseded commits, dependency caching, and per-job timeouts.
-- Full goals, decisions, and cost-control measures are documented in [docs/ci-cd.md](../ci-cd.md).
+- The coverage job posts a PR comment even if coverage falls below the threshold. Only that job gets permission to write to pull requests.
+- Repository owners set required merge checks through GitHub branch protection.
 
 ---
