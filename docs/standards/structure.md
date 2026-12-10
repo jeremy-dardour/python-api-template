@@ -24,3 +24,11 @@ A write use case owns one transaction. The service defines its boundary so all p
 `core/database.py` owns the engine lifecycle, the session provider and the SQLAlchemy base. Closing a request's session releases the connection and rolls back unfinished work. `core/config.py` owns application settings. `core/router.py` registers feature routers, and `main.py` assembles the application.
 
 See the [package layout decision](../adrs/005-package_layout.md), [feature structure decision](../adrs/010-application_structure_feature_based.md), and [dependency injection decision](../adrs/013-dependency_injection.md).
+
+## Feature boundaries and typing
+
+Annotate inputs and return values at every layer. HTTP schemas own the wire format. A service can explicitly map ORM results to the declared response schema while the session is open. The repository owns persistence operations; the service owns business decisions and the point at which the whole use case succeeds.
+
+Keep business features independent. Share stable technical primitives through core. If several features must collaborate, propose the orchestration boundary before adding a dependency. A feature may add `errors.py` for its domain exceptions. Put feature queries in `repository.py`. Propose a new file role with a concrete responsibility and update this standard and the structural lint rule together.
+
+See [ADR 019](../adrs/019-business-feature-layers.md) for the tradeoff.

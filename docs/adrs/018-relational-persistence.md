@@ -1,7 +1,7 @@
 # 018. Relational persistence
 
-Accepted on December 10, 2026.
+Use PostgreSQL, synchronous SQLAlchemy and Alembic. Each database-backed request gets one session from a shared engine. Repositories in a use case share that session, and closing it releases its resources. The service chooses the atomic boundary; repositories execute queries and may flush. Reads require no commit.
 
-Todo queries need a durable data store that can be shared across API processes. PostgreSQL stores the data. SQLAlchemy maps typed models and opens a session per request. Synchronous route handlers execute blocking database calls in the FastAPI thread pool.
+Use synchronous FastAPI handlers for blocking database work. FastAPI runs them in a worker thread, keeping the event loop available. This keeps the example straightforward. Worker threads and database connections are finite; reassess async access if profiling shows concurrency is limited by threads waiting on I/O.
 
-Alembic owns the schema history. Deployment runs migrations once before serving traffic. The first migration preserves existing CSV records, including IDs and display order. API tests apply the same migrations to temporary databases.
+Run migrations once per release before starting replicas. The first migration preserves existing CSV IDs and display order. Liveness checks the process; readiness checks that the migrated table can serve queries. Reassess the readiness query when the minimum serving schema changes.
