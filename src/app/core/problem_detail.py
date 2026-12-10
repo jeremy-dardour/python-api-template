@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from typing import Annotated
+
+from pydantic import BaseModel, WithJsonSchema
 
 
 class ProblemDetail(BaseModel):
@@ -16,28 +18,29 @@ class FieldError(BaseModel):
 
 
 class ValidationProblemDetail(ProblemDetail):
-    errors: list[FieldError]
+    # Embed the nested type when documenting this schema under a custom response media type.
+    errors: list[Annotated[FieldError, WithJsonSchema(FieldError.model_json_schema())]]
 
 
 NOT_FOUND_RESPONSE_EXAMPLE: dict[str, object] = {
-    "model": ProblemDetail,
     "content": {
         "application/problem+json": {
+            "schema": ProblemDetail.model_json_schema(),
             "example": {
                 "type": "about:blank",
                 "title": "Not Found",
                 "status": 404,
                 "detail": "Resource does not exist.",
                 "instance": "/api/v1/resource/123",
-            }
+            },
         }
     },
 }
 
 VALIDATION_ERROR_RESPONSE_EXAMPLE: dict[str, object] = {
-    "model": ValidationProblemDetail,
     "content": {
         "application/problem+json": {
+            "schema": ValidationProblemDetail.model_json_schema(),
             "example": {
                 "type": "about:blank",
                 "title": "Validation Error",
@@ -51,7 +54,7 @@ VALIDATION_ERROR_RESPONSE_EXAMPLE: dict[str, object] = {
                         "type": "missing",
                     }
                 ],
-            }
+            },
         }
     },
 }

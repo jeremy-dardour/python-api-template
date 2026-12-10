@@ -2,8 +2,9 @@ from http import HTTPStatus
 from typing import cast
 
 import structlog
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
 from app.core.errors import DomainError

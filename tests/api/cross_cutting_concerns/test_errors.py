@@ -218,3 +218,24 @@ class TestDomainErrorIsAbstract:
     def test_cannot_instantiate_directly(self) -> None:
         with pytest.raises(TypeError):
             _ = DomainError("should fail")
+
+
+@pytest.mark.parametrize(("method", "path", "status"), [("GET", "/missing", 404), ("POST", "/health", 405)])
+async def test_router_errors_return_problem_details(client: AsyncClient, method: str, path: str, status: int) -> None:
+    response = await client.request(method, path)
+    assert response.status_code == status
+    assert response.headers["content-type"] == PROBLEM_JSON
+    assert response.json()["instance"] == path
+    if status == 405:
+        assert "GET" in response.headers["allow"]
+
+
+async def test_openapi_documents_todo_problem_responses(client: AsyncClient) -> None:
+    schema = (await client.get("/openapi.json")).json()
+    responses = schema["paths"]["/api/v1/todos/{todo_id}"]["get"]["responses"]
+    for status in ("404", "422"):
+        assert list(responses[status]["content"]) == [PROBLEM_JSON]
+        problem = responses[status]["content"][PROBLEM_JSON]["schema"]
+        assert "detail" in problem["required"]
+    fields = responses["422"]["content"][PROBLEM_JSON]["schema"]["properties"]["errors"]["items"]
+    assert fields["required"] == ["field", "message", "type"]
