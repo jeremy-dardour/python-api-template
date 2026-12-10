@@ -26,22 +26,18 @@ One provider function per layer lives in the feature's `dependencies.py`. Each p
 ```
 Route          -> Depends(get_todo_service)
   get_todo_service(repository: TodoRepositoryDep)   # provider, FastAPI-aware
-    get_todo_repository(csv_path: TodosCsvPathDep)  # provider, FastAPI-aware
-      get_todos_csv_path()                          # infrastructure (db session, config, ...)
+    get_todo_repository(session: SessionDep)  # provider, FastAPI-aware
+      get_session(request)                          # infrastructure (db session, config, ...)
 ```
 
-`TodoService` and `TodoRepository` themselves take plain arguments (a repository, a `Path`) and have no knowledge of FastAPI.
+`TodoService` and `TodoRepository` themselves take plain arguments (a repository, a `Session`) and have no knowledge of FastAPI.
 
 ### Pattern
 
 ```python
 # dependencies.py — the only FastAPI-aware module in the feature
-def get_todos_csv_path() -> Path:
-    return _TODOS_CSV_PATH
-TodosCsvPathDep = Annotated[Path, Depends(get_todos_csv_path)]
-
-def get_todo_repository(csv_path: TodosCsvPathDep) -> TodoRepository:
-    return TodoRepository(csv_path)
+def get_todo_repository(session: SessionDep) -> TodoRepository:
+    return TodoRepository(session)
 TodoRepositoryDep = Annotated[TodoRepository, Depends(get_todo_repository)]
 
 def get_todo_service(repository: TodoRepositoryDep) -> TodoService:

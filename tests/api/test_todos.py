@@ -1,11 +1,18 @@
-from pathlib import Path
-from threading import get_ident
+from runpy import run_path
 
 import pytest
 from httpx import AsyncClient
 from pydantic import TypeAdapter
 
 from app.todos.schemas import TodoRead
+
+
+@pytest.fixture(autouse=True)
+def seeded_todos(_database: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Seed the migrated database for Todo endpoint tests."""
+    path = "seeders/todos.py"
+    monkeypatch.setattr("sys.argv", [path])
+    _ = run_path(path, run_name="__main__")
 
 
 class TestGetTodosList:
@@ -23,24 +30,13 @@ class TestGetTodosList:
         assert todos[0].id is not None
 
 
-@pytest.mark.parametrize(
-    "endpoint",
-    ["/api/v1/todos", "/api/v1/todos/3f2504e0-4f89-11d3-9a0c-0305e82c3301"],
-)
-async def test_todo_csv_reads_run_off_the_event_loop(
-    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, endpoint: str
-) -> None:
-    event_loop_thread = get_ident()
-    read_threads: list[int] = []
-    original_open = Path.open
-
-    def track_open(path: Path, *, newline: str) -> object:
-        read_threads.append(get_ident())
-        return original_open(path, newline=newline)
-
-    monkeypatch.setattr(Path, "open", track_open)
-    response = await client.get(endpoint)
-
+async def test_lookup_preserves_existing_identifier(client: AsyncClient) -> None:
+    response = await client.get("/api/v1/todos/3f2504e0-4f89-11d3-9a0c-0305e82c3301")
     assert response.status_code == 200
-    assert read_threads
-    assert event_loop_thread not in read_threads
+    assert response.json()["name"] == "Buy groceries"
+
+
+async def test_unknown_identifier_returns_problem_detail(client: AsyncClient) -> None:
+    response = await client.get("/api/v1/todos/00000000-0000-0000-0000-000000000000")
+    assert response.status_code == 404
+    assert response.headers["content-type"] == "application/problem+json"

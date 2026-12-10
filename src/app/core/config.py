@@ -2,7 +2,7 @@ from functools import lru_cache
 from typing import Annotated, ClassVar
 
 from fastapi import Depends
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     debug: bool = False
     api_prefix: str = "/api/v1"
     log_level: str = "INFO"  # DEBUG | INFO | WARNING | ERROR | CRITICAL
+
+    database_url: SecretStr | None = None
 
     # CORS
     cors_origins: list[str] = []
@@ -42,6 +44,13 @@ class Settings(BaseSettings):
     @property
     def openapi_url(self) -> str | None:
         return "/openapi.json" if self.docs_enabled else None
+
+    def require_database_url(self) -> str:
+        """Return the configured connection URL when starting database work."""
+        url = self.database_url.get_secret_value().strip() if self.database_url is not None else ""
+        if not url:
+            raise ValueError("DATABASE_URL is required")
+        return url
 
 
 @lru_cache
