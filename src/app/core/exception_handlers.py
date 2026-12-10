@@ -8,6 +8,7 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
 from app.core.errors import DomainError
+from app.core.middleware import response_headers
 from app.core.problem_detail import PROBLEM_JSON, FieldError, ProblemDetail, ValidationProblemDetail
 
 logger = structlog.stdlib.get_logger()
@@ -77,7 +78,7 @@ def _handle_validation_error(request: Request, exc: RequestValidationError) -> J
 def _handle_unhandled_error(request: Request, _exc: Exception) -> JSONResponse:
     """Catch-all that logs the traceback and returns a generic 500 with no internals leaked."""
     logger.exception("unhandled_error", method=request.method, path=request.url.path)
-    return _problem_response(
+    response = _problem_response(
         ProblemDetail(
             title="Internal Server Error",
             status=500,
@@ -85,6 +86,8 @@ def _handle_unhandled_error(request: Request, _exc: Exception) -> JSONResponse:
             instance=request.url.path,
         )
     )
+    response.headers.update(response_headers(request))
+    return response
 
 
 def register_exception_handlers(app: FastAPI) -> None:

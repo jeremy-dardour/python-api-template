@@ -12,6 +12,11 @@ from starlette.types import ASGIApp
 logger = structlog.stdlib.get_logger()
 
 
+def response_headers(request: Request) -> dict[str, str]:
+    """Share headers with Starlette's error handler outside the middleware stack."""
+    return cast("dict[str, str]", request.scope.setdefault("app.response_headers", {}))
+
+
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
     """Log method, path, status, duration, and request ID for every request."""
 
@@ -23,6 +28,7 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         # Clearing here keeps each request isolated without removing the binding on the error path.
         structlog.contextvars.clear_contextvars()
         request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+        response_headers(request)["X-Request-ID"] = request_id
         _ = structlog.contextvars.bind_contextvars(request_id=request_id)
 
         start = time.monotonic()
@@ -53,24 +59,30 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
     @override
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        headers = response_headers(request)
+        headers.update(
+            {
+                "X-Content-Type-Options": "nosniff",
+                "X-Frame-Options": "DENY",
+                "X-XSS-Protection": "0",
+                "Content-Security-Policy": "default-src 'none'",
+            }
+        )
+        if self.environment == "production":
+            headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
+
         response = await call_next(request)
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["X-XSS-Protection"] = "0"
-        policy = "default-src 'none'"
+        response.headers.update(headers)
         if (
             self.environment != "production"
             and request.url.path.removeprefix(cast("str", request.scope.get("root_path", "")))
             in {"/docs", "/docs/oauth2-redirect", "/redoc"}
             and response.headers.get("content-type", "").startswith("text/html")
         ):
-            policy += (
+            response.headers["Content-Security-Policy"] += (
                 "; script-src 'unsafe-inline' https://cdn.jsdelivr.net"
                 "; style-src 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com"
                 "; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://fastapi.tiangolo.com"
                 "; connect-src 'self'; worker-src blob:"
             )
-        response.headers["Content-Security-Policy"] = policy
-        if self.environment == "production":
-            response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
         return response
