@@ -31,7 +31,7 @@ Projects built from this template need a documented response contract. Clients s
 ## Consequences
 
 - The registered exception handlers emit Problem Details with `application/problem+json` and default `type` to `"about:blank"`
-- The Todo detail route declares its 404 and 422 schemas in OpenAPI under `application/problem+json`. Routes declare their error responses alongside their success responses.
+- The application declares the shared request-validation 422 schema once in OpenAPI. Routes declare feature-specific errors, such as a missing Todo, or an explicit response when their error contract differs. Test the runtime media type and schema together when changing this convention.
 - Success responses return domain Pydantic models directly — no wrapper
 - `app.core.exception_handlers` builds Problem Details from the status, title, and detail carried by domain exceptions
 - `ProblemDetail` base model covers standard errors; `ValidationProblemDetail` subclass adds structured `errors` field for validation

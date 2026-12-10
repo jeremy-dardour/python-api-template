@@ -24,7 +24,7 @@ The template had no container build. Enterprise consumers deploy via containers 
 ## Consequences
 
 - `.dockerignore` excludes the venv, caches, VCS, tests, docs, and `.env`, but keeps `README.md` (hatchling requires it to build the wheel, per pyproject `readme`).
-- The image runs as non-root `app` on port 8000; verified `/health` returns 200 with security headers and production JSON logs carry `service`/`version`/`request_id`, with uvicorn logs routed through the same renderer.
+- The image defaults to production and requires an explicit database URL. The image runs as non-root `app` on port 8000; verified `/health` returns 200 with security headers and production JSON logs carry `service`/`version`/`request_id`, with uvicorn logs routed through the same renderer.
 - Adopters bump the base image and uv pins deliberately, and add an orchestrator probe against `/health` (liveness) and `/ready` (readiness).
 
 ---
