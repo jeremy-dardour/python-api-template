@@ -1,78 +1,13 @@
-# FastAPI
+# FastAPI wiring
 
-## Router Registration — fast-api-15.06.2026-routing
+Register feature routers in `app.core.router.api_router`. The app mounts that router with the configured API prefix and mounts the infrastructure health router separately.
 
-`main.py` mounts a single `api_router` from `app.core.router`. Feature routers register there and nowhere else.
+## Dependency providers
 
-```
-main.py
-  └── app.core.router.api_router   # one mount, carries prefix from settings
-        ├── app.todos.router
-        └── app.hello_world.router
-```
+Define each feature's provider functions and `Annotated[..., Depends(...)]` aliases in `dependencies.py`. A route takes the service alias. The service provider takes the repository alias, and the repository provider takes the shared session alias. See [the todos providers](../../src/app/todos/dependencies.py) and [ADR 013](../adrs/013-dependency_injection.md).
 
----
+Services and repositories use plain constructor arguments. Keep FastAPI types in the router and provider modules.
 
-## Dependency Injection — fast-api-05.06.2026-DI
+## Resource lifecycle
 
-See [ADR 013](../adrs/013-dependency_injection.md) for the decision.
-
-### Rule
-
-One provider function per layer lives in the feature's `dependencies.py`. Each provider receives the layer below via `Depends()` and returns a built object. Domain classes (services, repositories) take plain arguments and never carry `Depends` in their signatures.
-
-### Layering
-
-```
-Route          -> Depends(get_todo_service)
-  get_todo_service(repository: TodoRepositoryDep)   # provider, FastAPI-aware
-    get_todo_repository(session: SessionDep)  # provider, FastAPI-aware
-      get_session(request)                          # infrastructure (db session, config, ...)
-```
-
-`TodoService` and `TodoRepository` themselves take plain arguments (a repository, a `Session`) and have no knowledge of FastAPI.
-
-### Pattern
-
-```python
-# dependencies.py — the only FastAPI-aware module in the feature
-def get_todo_repository(session: SessionDep) -> TodoRepository:
-    return TodoRepository(session)
-TodoRepositoryDep = Annotated[TodoRepository, Depends(get_todo_repository)]
-
-def get_todo_service(repository: TodoRepositoryDep) -> TodoService:
-    return TodoService(repository)
-TodoServiceDep = Annotated[TodoService, Depends(get_todo_service)]
-
-# router.py — no construction
-@router.get("")
-def get_todos(service: TodoServiceDep) -> list[TodoRead]:
-    return service.get_all()
-```
-
-### Rules
-
-- Provider functions and their `Depends` aliases live in `dependencies.py`, one per layer.
-- Service and repository classes take plain arguments; no `Depends` in their constructors.
-- Infrastructure (db session, current user, config, request-scoped context) sits at the bottom of the chain and is the override seam for tests.
-- Primary data stores are seeded with real state in black-box API tests, not overridden. Reserve `app.dependency_overrides` for external services and unit-level handler tests, always cleared via a fixture.
-
-### Singletons
-
-Use the `lifespan` context manager to initialize shared resources once and attach to `app.state`. Dependencies read from there.
-
-```python
-@asynccontextmanager
-async def lifespan(application: FastAPI):
-    application.state.db_pool = await create_pool()
-    application.state.http_client = AsyncClient()
-    yield
-    await application.state.db_pool.close()
-    await application.state.http_client.aclose()
-```
-
-### Yield dependencies
-
-Use only for resource lifecycle -- open, yield, close. No logic, no branching. Handle cleanup failures explicitly; they are swallowed silently by default.
-
----
+Initialize shared resources in the app lifespan, attach them to `app.state`, and release them at shutdown. Use a yield dependency to acquire and release request-scoped resources. See [the database engine and session provider](../../src/app/core/database.py).
