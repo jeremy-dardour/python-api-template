@@ -10,6 +10,7 @@ start:
 
 lint:
     uv run ruff check .
+    uv run python scripts/check_structure.py
 
 lint-fix:
     uv run ruff check . --fix

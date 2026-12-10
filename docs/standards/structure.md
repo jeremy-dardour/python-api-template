@@ -2,7 +2,7 @@
 
 ## Feature directories
 
-Each business resource has its own directory under `src/app/` with the following layers. Keep the layers even for a resource with one operation so the next operation has a clear place to go. Infrastructure endpoints such as health and readiness can use a standalone router.
+Each business resource has its own directory under `src/app/` with the layers it needs from the following table. A feature without a database table, for example, has no `models.py`. Infrastructure endpoints such as health and readiness can use a standalone router.
 
 | File | Responsibility |
 | --- | --- |
@@ -13,7 +13,7 @@ Each business resource has its own directory under `src/app/` with the following
 | `models.py` | Define mapped database models, constraints and domain values shared by the feature. |
 | `dependencies.py` | Wire the request session to the repository and the repository to the service using FastAPI dependency providers. |
 
-A route calls a service, and a service calls one or more repositories. Repositories depend on their feature's models and SQLAlchemy. Services, repositories and models are independent of FastAPI. Keep HTTP objects in routers and wiring, and keep SQL in repositories. An ORM model stays inside the API boundary.
+A route calls a service, and a service calls one or more repositories. Repositories depend on their feature's models and SQLAlchemy. Services, repositories and models are independent of FastAPI. Keep HTTP objects in routers and wiring, and keep SQL in repositories. A service may use a SQLAlchemy `Session` to commit and `sqlalchemy.exc` to handle its errors. An ORM model stays inside the API boundary.
 
 ## Transactions
 
