@@ -1,8 +1,8 @@
 from functools import lru_cache
-from typing import Annotated, ClassVar
+from typing import Annotated, ClassVar, Literal, Self
 
 from fastapi import Depends
-from pydantic import Field, SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     # App
     app_name: str = "python-api-template"
     app_version: str = "0.1.0"
-    environment: str = Field(default="development")  # development | staging | production
+    environment: Literal["development", "production"] = "development"
     debug: bool = False
     api_prefix: str = "/api/v1"
     log_level: str = "INFO"  # DEBUG | INFO | WARNING | ERROR | CRITICAL
@@ -25,6 +25,13 @@ class Settings(BaseSettings):
 
     # CORS
     cors_origins: list[str] = []
+
+    @model_validator(mode="after")
+    def validate_debug_mode(self) -> Self:
+        """Reject production configurations that could expose tracebacks."""
+        if self.environment == "production" and self.debug:
+            raise ValueError("DEBUG cannot be enabled in production")
+        return self
 
     # Interactive docs are exposed everywhere except production. Derived per-instance
     # from `environment` so the value tracks the resolved setting, not a class-body
