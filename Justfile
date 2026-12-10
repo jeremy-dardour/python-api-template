@@ -45,7 +45,6 @@ test-api:
 
 test-coverage:
     ENVIRONMENT=development DEBUG=false uv run pytest tests/ --cov=app --cov-report=term-missing --cov-fail-under=90
-    just test-image
 
 db-up:
     docker compose up -d --wait db

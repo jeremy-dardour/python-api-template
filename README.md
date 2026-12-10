@@ -191,7 +191,7 @@ TDD workflow, and per-layer responsibilities are documented in
 just test           # run the whole suite
 just test-unit      # unit tests only
 just test-api       # API (black box) tests only
-just test-coverage  # coverage plus the PostgreSQL image test (Docker required)
+just test-coverage  # run the test suite with coverage (Docker required)
 just test-image     # exercise the production image against disposable PostgreSQL
 ```
 
@@ -199,9 +199,10 @@ Coverage is measured against the `app` package via `pytest-cov`.
 
 ## CI
 
-GitHub Actions runs lint, the architecture checker, formatting, type checks, and
-tests, including the PostgreSQL release-image test. See the [CI workflow](.github/workflows/ci.yml)
-and [CI decision](docs/adrs/012-continuous_integration.md).
+The [CI workflow](.github/workflows/ci.yml) runs lint, the architecture checker, formatting, and type checks.
+The [test workflow](.github/workflows/test.yml) skips pull requests that touch only Markdown files or files under
+`docs/`. The [release image workflow](.github/workflows/test-image.yml) also excludes `tests/`. All three workflows
+run on pushes to `main`. See the [CI decision](docs/adrs/012-continuous_integration.md).
 
 ## Contributing
 
