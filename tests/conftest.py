@@ -13,7 +13,7 @@ from psycopg import sql
 from sqlalchemy.engine import make_url
 
 from app.core.config import get_settings
-from app.main import app
+from app.main import api, app
 
 # ---------------------------------------------------------------------------
 # HTTP client
@@ -70,7 +70,7 @@ def migrated_database(postgres_url: str, monkeypatch: pytest.MonkeyPatch) -> Gen
 @pytest.fixture
 async def client(_database: None) -> AsyncGenerator[AsyncClient]:
     async with (
-        app.router.lifespan_context(app),
+        api.router.lifespan_context(api),
         AsyncClient(
             transport=ASGITransport(app=app),
             base_url="http://test",
