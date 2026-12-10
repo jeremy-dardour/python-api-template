@@ -22,3 +22,4 @@ Architectural and tooling decisions are recorded as individual ADRs in [`adrs/`]
 | [016](016-structured_logging.md) | 2026-06-22 | Structured Logging | structlog, request_id via contextvars, clear-at-entry binding, finally-based access line |
 | [017](017-containerization.md) | 2026-06-22 | Containerization | python:3.13-slim, pinned uv, single stage, non-root, venv entrypoint, no in-image healthcheck |
 | [018](018-relational-persistence.md) | 2026-12-10 | Relational persistence | PostgreSQL, SQLAlchemy sessions, and versioned Alembic migrations |
+| [019](019-business-feature-layers.md) | 2026-12-10 | Standard feature layers | Predictable file roles per business feature and explicit dependency boundaries |
