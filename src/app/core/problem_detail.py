@@ -1,6 +1,9 @@
-from typing import Annotated
+from typing import cast
 
-from pydantic import BaseModel, WithJsonSchema
+from pydantic import BaseModel
+from pydantic.json_schema import JsonSchemaValue
+
+PROBLEM_JSON = "application/problem+json"
 
 
 class ProblemDetail(BaseModel):
@@ -18,14 +21,22 @@ class FieldError(BaseModel):
 
 
 class ValidationProblemDetail(ProblemDetail):
-    # Embed the nested type when documenting this schema under a custom response media type.
-    errors: list[Annotated[FieldError, WithJsonSchema(FieldError.model_json_schema())]]
+    errors: list[FieldError]
+
+
+def _validation_problem_schema() -> JsonSchemaValue:
+    schema = ValidationProblemDetail.model_json_schema(mode="serialization")
+    # Inline the only nested model so the response has no document-level reference.
+    properties = cast("dict[str, JsonSchemaValue]", schema["properties"])
+    properties["errors"]["items"] = FieldError.model_json_schema(mode="serialization")
+    del schema["$defs"]
+    return schema
 
 
 NOT_FOUND_RESPONSE_EXAMPLE: dict[str, object] = {
     "content": {
-        "application/problem+json": {
-            "schema": ProblemDetail.model_json_schema(),
+        PROBLEM_JSON: {
+            "schema": ProblemDetail.model_json_schema(mode="serialization"),
             "example": {
                 "type": "about:blank",
                 "title": "Not Found",
@@ -39,8 +50,8 @@ NOT_FOUND_RESPONSE_EXAMPLE: dict[str, object] = {
 
 VALIDATION_ERROR_RESPONSE_EXAMPLE: dict[str, object] = {
     "content": {
-        "application/problem+json": {
-            "schema": ValidationProblemDetail.model_json_schema(),
+        PROBLEM_JSON: {
+            "schema": _validation_problem_schema(),
             "example": {
                 "type": "about:blank",
                 "title": "Validation Error",

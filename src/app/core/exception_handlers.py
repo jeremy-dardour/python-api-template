@@ -8,11 +8,9 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
 from app.core.errors import DomainError
-from app.core.problem_detail import FieldError, ProblemDetail, ValidationProblemDetail
+from app.core.problem_detail import PROBLEM_JSON, FieldError, ProblemDetail, ValidationProblemDetail
 
 logger = structlog.stdlib.get_logger()
-
-PROBLEM_JSON = "application/problem+json"
 
 
 def _problem_response(problem: ProblemDetail) -> JSONResponse:

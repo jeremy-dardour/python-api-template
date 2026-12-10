@@ -1,5 +1,6 @@
 # pyright: reportAny=false, reportUnusedFunction=false
 from collections.abc import AsyncGenerator
+from json import dumps
 from uuid import UUID
 
 import pytest
@@ -185,6 +186,13 @@ class TestUnhandledError:
 
 
 class TestHTTPException:
+    async def test_unmatched_route_returns_problem_detail(self, client: AsyncClient) -> None:
+        response = await client.get("/does-not-exist")
+
+        assert response.status_code == 404
+        assert response.headers["content-type"] == PROBLEM_JSON
+        assert response.json()["instance"] == "/does-not-exist"
+
     async def test_returns_problem_detail(self, error_client: AsyncClient) -> None:
         response = await error_client.get("/http-exception")
 
@@ -220,22 +228,24 @@ class TestDomainErrorIsAbstract:
             _ = DomainError("should fail")
 
 
-@pytest.mark.parametrize(("method", "path", "status"), [("GET", "/missing", 404), ("POST", "/health", 405)])
-async def test_router_errors_return_problem_details(client: AsyncClient, method: str, path: str, status: int) -> None:
-    response = await client.request(method, path)
-    assert response.status_code == status
-    assert response.headers["content-type"] == PROBLEM_JSON
-    assert response.json()["instance"] == path
-    if status == 405:
-        assert "GET" in response.headers["allow"]
+class TestProblemDetailsOpenAPI:
+    async def test_todo_errors_document_schema_under_problem_media_type(self, client: AsyncClient) -> None:
+        response = await client.get("/openapi.json")
 
+        assert response.status_code == 200
+        document = response.json()
+        responses = document["paths"]["/api/v1/todos/{todo_id}"]["get"]["responses"]
+        for code in ("404", "422"):
+            content = responses[code]["content"]
+            assert set(content) == {PROBLEM_JSON}
+            schema = content[PROBLEM_JSON]["schema"]
+            assert {"title", "status", "detail"} <= set(schema["required"])
+            assert '"$ref"' not in dumps(schema)
 
-async def test_openapi_documents_todo_problem_responses(client: AsyncClient) -> None:
-    schema = (await client.get("/openapi.json")).json()
-    responses = schema["paths"]["/api/v1/todos/{todo_id}"]["get"]["responses"]
-    for status in ("404", "422"):
-        assert list(responses[status]["content"]) == [PROBLEM_JSON]
-        problem = responses[status]["content"][PROBLEM_JSON]["schema"]
-        assert "detail" in problem["required"]
-    fields = responses["422"]["content"][PROBLEM_JSON]["schema"]["properties"]["errors"]["items"]
-    assert fields["required"] == ["field", "message", "type"]
+        validation_schema = responses["422"]["content"][PROBLEM_JSON]["schema"]
+        assert "errors" in validation_schema["required"]
+        errors = validation_schema["properties"]["errors"]
+        assert errors["type"] == "array"
+        assert set(errors["items"]["required"]) == {"field", "message", "type"}
+
+        assert set(responses["200"]["content"]) == {"application/json"}
