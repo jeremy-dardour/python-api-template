@@ -64,7 +64,7 @@ just dev
 
 Set `DATABASE_URL` to a PostgreSQL connection URL with the `postgresql+psycopg` scheme. The example uses port 5441 on localhost. The production image sets `ENVIRONMENT=production`, disables debug and interactive docs, and requires an explicit `DATABASE_URL`. Inject this connection URL into the migration job and API service. Run `.venv/bin/alembic upgrade head` once before starting workers. Schema migrations leave a new database empty. Run `just seed seeders/todos.py` for demo data or pass a Todo CSV path to the script. Use `just migration-generate "description"` to draft subsequent schema changes and review the generated migration.
 
-`/health` checks the process. `/ready` also checks access to the migrated todos table and returns 503 when storage is unavailable. The test suite migrates a fresh temporary SQLite database for each API client.
+`/health` checks the process. `/ready` also checks access to the migrated todos table and returns 503 when storage is unavailable. Database-backed tests require Docker. The pytest fixture starts one disposable PostgreSQL 17 server per pytest session, and Alembic migrates a fresh schema for each client fixture. Pure unit tests can run without Docker.
 
 ## Running Commands
 

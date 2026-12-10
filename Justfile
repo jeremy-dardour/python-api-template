@@ -38,19 +38,19 @@ check-types:
 
 test:
     #!/usr/bin/env bash
-    uv run pytest tests/; ret=$?; [[ $ret -eq 0 || $ret -eq 5 ]]
+    ENVIRONMENT=development DEBUG=false uv run pytest tests/; ret=$?; [[ $ret -eq 0 || $ret -eq 5 ]]
 
 test-unit:
     #!/usr/bin/env bash
-    uv run pytest tests/unit/; ret=$?; [[ $ret -eq 0 || $ret -eq 5 ]]
+    ENVIRONMENT=development DEBUG=false uv run pytest tests/unit/; ret=$?; [[ $ret -eq 0 || $ret -eq 5 ]]
 
 test-api:
     #!/usr/bin/env bash
-    uv run pytest tests/api/; ret=$?; [[ $ret -eq 0 || $ret -eq 5 ]]
+    ENVIRONMENT=development DEBUG=false uv run pytest tests/api/; ret=$?; [[ $ret -eq 0 || $ret -eq 5 ]]
 
 test-coverage:
     #!/usr/bin/env bash
-    uv run pytest tests/ --cov=app --cov-report=term-missing --cov-fail-under=90; ret=$?; [[ $ret -eq 0 || $ret -eq 5 ]] || exit "$ret"
+    ENVIRONMENT=development DEBUG=false uv run pytest tests/ --cov=app --cov-report=term-missing --cov-fail-under=90; ret=$?; [[ $ret -eq 0 || $ret -eq 5 ]] || exit "$ret"
     just test-image
 
 db-up:

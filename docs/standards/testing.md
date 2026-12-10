@@ -2,7 +2,7 @@
 
 ## API tests
 
-For new or changed HTTP behavior, write the contract test first and confirm it fails for the expected reason. Use the shared [HTTP client fixture](../../tests/conftest.py), which starts the app with a freshly migrated SQLite database per client. Exercise the PostgreSQL release image separately with `just test-image`.
+For new or changed HTTP behavior, write the contract test first and confirm it fails for the expected reason. Use the shared [HTTP client fixture](../../tests/conftest.py), which starts the app with a freshly migrated PostgreSQL schema per client in a disposable Docker container. Exercise the PostgreSQL release image separately with `just test-image`.
 
 For each endpoint, cover success and the applicable failures, such as invalid input, missing resources, violated business rules, and authorization. Assert on the response status and body, relevant headers, and observable side effects. Seed the real database for cases that need state. Use `app.dependency_overrides` through a fixture with cleanup when substituting an external service or isolating a handler.
 
