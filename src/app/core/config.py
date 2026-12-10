@@ -27,10 +27,14 @@ class Settings(BaseSettings):
     cors_origins: list[str] = []
 
     @model_validator(mode="after")
-    def validate_debug_mode(self) -> Self:
-        """Reject production configurations that could expose tracebacks."""
+    def validate_deployment(self) -> Self:
+        """Validate runtime settings before starting the API."""
         if self.environment == "production" and self.debug:
             raise ValueError("DEBUG cannot be enabled in production")
+        if self.environment == "production" and (
+            "database_url" not in self.model_fields_set or not self.database_url.get_secret_value().strip()
+        ):
+            raise ValueError("DATABASE_URL is required in production")
         return self
 
     # Interactive docs are exposed everywhere except production. Derived per-instance
