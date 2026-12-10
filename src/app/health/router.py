@@ -22,7 +22,7 @@ def health() -> HealthResponse:
 def ready(session: SessionDep) -> HealthResponse:
     """Report readiness only after the backing schema is usable."""
     try:
-        _ = session.execute(select(Todo.id).limit(0))
+        _ = session.execute(select(Todo).limit(0))
     except SQLAlchemyError as error:
         raise HTTPException(503, detail="Todo storage is unavailable.") from error
     return HealthResponse(status="ok")
