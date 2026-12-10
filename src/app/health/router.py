@@ -1,28 +1,19 @@
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
-from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
+from fastapi import APIRouter
 
-from app.core.database import SessionDep
-from app.todos.models import Todo
+from app.health.dependencies import HealthServiceDep
+from app.health.schemas import HealthResponse
+from app.health.service import HealthService
 
 router = APIRouter(tags=["health"])
 
 
-class HealthResponse(BaseModel):
-    status: str
-
-
 @router.get("/health")
 def health() -> HealthResponse:
-    return HealthResponse(status="ok")
+    """Check process liveness independently of storage."""
+    return HealthService.liveness()
 
 
 @router.get("/ready")
-def ready(session: SessionDep) -> HealthResponse:
-    """Report readiness only after the backing schema is usable."""
-    try:
-        _ = session.execute(select(Todo.id).limit(0))
-    except SQLAlchemyError as error:
-        raise HTTPException(503, detail="Todo storage is unavailable.") from error
-    return HealthResponse(status="ok")
+def ready(service: HealthServiceDep) -> HealthResponse:
+    """Check whether the application can reach the database."""
+    return service.readiness()

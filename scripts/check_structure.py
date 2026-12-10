@@ -6,7 +6,7 @@ from importlib.util import resolve_name
 from pathlib import Path
 
 ALLOWED_FILES = {"router", "service", "repository", "models", "schemas", "dependencies", "errors", "__init__"}
-EXEMPT = {"core", "health"}
+EXEMPT = {"core"}
 
 # A leading dot means a layer of the same feature.
 FORBIDDEN = {

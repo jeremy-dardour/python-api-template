@@ -3,8 +3,8 @@
 ## Feature directories
 
 Each business resource has its own directory under `src/app/` with the layers it needs from the following table. A
-feature without a database table, for example, has no `models.py`. Infrastructure endpoints such as health and readiness
-can use a standalone router.
+feature without a database table, for example, has no `models.py`. Health follows the same layers. Liveness does not
+open a session; readiness checks database connectivity.
 
 <table>
 <tr>

@@ -163,7 +163,7 @@ To load optional demo data after migrating, run `just seed seeders/todos.py`. To
 `just seed seeders/todos.py path/to/todos.csv`. The seeder preserves IDs and display order and skips existing IDs.
 You can pass another trusted Python seeder script and its arguments to the same recipe.
 
-`/health` checks the process. `/ready` also checks access to the migrated todos table and returns 503 when storage is
+`/health` checks the process. `/ready` checks database connectivity and returns 503 when the database is
 unavailable. Database-backed tests require Docker. The pytest fixture starts one disposable PostgreSQL 17 server per
 pytest session, and Alembic migrates a fresh schema for each client fixture. Pure unit tests can run without Docker.
 
