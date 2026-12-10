@@ -5,7 +5,9 @@
 
 ## Problem
 
-Python code needs consistent formatting, import ordering, and static analysis to catch common bugs. Traditionally this requires at minimum three tools (Black, isort, Flake8), each with its own config, version pinning, and invocation -- creating coordination overhead and version-conflict surface area.
+Python code needs consistent formatting, import ordering, and static analysis to catch common bugs. Traditionally this
+requires at minimum three tools (Black, isort, Flake8), each with its own config, version pinning, and invocation --
+creating coordination overhead and version-conflict surface area.
 
 ## Alternatives considered
 
@@ -23,7 +25,8 @@ Python code needs consistent formatting, import ordering, and static analysis to
 ## Rejected alternatives
 
 - **Flake8 + Black + isort**: Three tools to configure and keep compatible; slower; no auto-fix for many lint rules.
-- **Pylint + Black + isort**: Pylint's analysis is deeper but significantly slower and noisier; the same three-tool coordination problem applies.
+- **Pylint + Black + isort**: Pylint's analysis is deeper but significantly slower and noisier; the same three-tool
+  coordination problem applies.
 
 ## Consequences
 

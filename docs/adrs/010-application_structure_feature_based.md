@@ -6,18 +6,26 @@
 
 ## Problem
 
-The layer-based structure (ADR 003) organises code by technical concern: all routers in `routers/`, all services in `services/`, and so on. Adding or modifying a feature requires touching multiple top-level directories simultaneously. With a concrete domain (todos) in place, this becomes visible: a single feature spans `routers/todos.py`, `services/todos.py`, `repositories/todos.py`, `schemas/todos.py`, `models/todos.py`, and `core/dependencies/todos.py`. Navigation is by layer, not by feature.
+The layer-based structure (ADR 003) organises code by technical concern: all routers in `routers/`, all services in
+`services/`, and so on. Adding or modifying a feature requires touching multiple top-level directories simultaneously.
+With a concrete domain (todos) in place, this becomes visible: a single feature spans `routers/todos.py`,
+`services/todos.py`, `repositories/todos.py`, `schemas/todos.py`, `models/todos.py`, and `core/dependencies/todos.py`.
+Navigation is by layer, not by feature.
 
 ## Rationale
 
-- Colocating all files for a feature (router, service, repository, schemas, models, dependencies) reduces the cognitive cost of working on that feature end-to-end.
-- Adding or removing a feature maps to adding or removing one directory — no cross-cutting changes across multiple top-level folders.
-- The layer separation principle is preserved within each feature directory: the same "must not contain" rules still apply per file, they are just colocated.
+- Colocating all files for a feature (router, service, repository, schemas, models, dependencies) reduces the cognitive
+  cost of working on that feature end-to-end.
+- Adding or removing a feature maps to adding or removing one directory — no cross-cutting changes across multiple
+  top-level folders.
+- The layer separation principle is preserved within each feature directory: the same "must not contain" rules still
+  apply per file, they are just colocated.
 - Shared infrastructure (`core/`) remains at the app level for concerns that are not feature-specific.
 
 ## Rejected alternatives
 
-- **Keep layer-based**: Still the right choice for a genuinely blank-slate template with no domains. Rejected now that todos is a concrete reference domain that makes the cost of layer-based navigation visible.
+- **Keep layer-based**: Still the right choice for a genuinely blank-slate template with no domains. Rejected now that
+  todos is a concrete reference domain that makes the cost of layer-based navigation visible.
 
 ## Structure
 

@@ -11,6 +11,7 @@ start:
 lint:
     uv run ruff check .
     uv run python scripts/check_structure.py
+    uv run python scripts/check_markdown_width.py
 
 lint-fix:
     uv run ruff check . --fix

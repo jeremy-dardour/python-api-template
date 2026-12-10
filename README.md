@@ -26,16 +26,107 @@ Personal template for Python API projects.
 
 ## Tools
 
-| Tool | Role | Config |
-|------|------|--------|
-| [uv](https://docs.astral.sh/uv/) | Package manager, virtualenv, Python version | `pyproject.toml` |
-| [just](https://just.systems/) | Task runner | `Justfile` |
-| [FastAPI](https://fastapi.tiangolo.com/) | Web framework | — |
-| [Ruff](https://docs.astral.sh/ruff/) | Linter and formatter | `pyproject.toml` `[tool.ruff]` |
-| [basedpyright](https://docs.basedpyright.com/) | Type checker | `pyproject.toml` `[tool.basedpyright]` |
-| [prek](https://github.com/j178/prek) | Pre-commit hooks (ruff + basedpyright) | `prek.toml` |
-| [pytest](https://docs.pytest.org/) | Test runner (+ `pytest-cov` for coverage) | `pyproject.toml` `[tool.pytest.ini_options]` |
-| [GitHub Actions](https://docs.github.com/actions) | CI (lint, format, types, tests) | `.github/workflows/ci.yml` |
+<table>
+<tr>
+<th>
+Tool
+</th>
+<th>
+Role
+</th>
+<th>
+Config
+</th>
+</tr>
+<tr>
+<td>
+<a href="https://docs.astral.sh/uv/">uv</a>
+</td>
+<td>
+Package manager, virtualenv, Python version
+</td>
+<td>
+<code>pyproject.toml</code>
+</td>
+</tr>
+<tr>
+<td>
+<a href="https://just.systems/">just</a>
+</td>
+<td>
+Task runner
+</td>
+<td>
+<code>Justfile</code>
+</td>
+</tr>
+<tr>
+<td>
+<a href="https://fastapi.tiangolo.com/">FastAPI</a>
+</td>
+<td>
+Web framework
+</td>
+<td>
+—
+</td>
+</tr>
+<tr>
+<td>
+<a href="https://docs.astral.sh/ruff/">Ruff</a>
+</td>
+<td>
+Linter and formatter
+</td>
+<td>
+<code>pyproject.toml</code> <code>[tool.ruff]</code>
+</td>
+</tr>
+<tr>
+<td>
+<a href="https://docs.basedpyright.com/">basedpyright</a>
+</td>
+<td>
+Type checker
+</td>
+<td>
+<code>pyproject.toml</code> <code>[tool.basedpyright]</code>
+</td>
+</tr>
+<tr>
+<td>
+<a href="https://github.com/j178/prek">prek</a>
+</td>
+<td>
+Pre-commit hooks (ruff + basedpyright)
+</td>
+<td>
+<code>prek.toml</code>
+</td>
+</tr>
+<tr>
+<td>
+<a href="https://docs.pytest.org/">pytest</a>
+</td>
+<td>
+Test runner (+ <code>pytest-cov</code> for coverage)
+</td>
+<td>
+<code>pyproject.toml</code> <code>[tool.pytest.ini_options]</code>
+</td>
+</tr>
+<tr>
+<td>
+<a href="https://docs.github.com/actions">GitHub Actions</a>
+</td>
+<td>
+CI (lint, format, types, tests)
+</td>
+<td>
+<code>.github/workflows/ci.yml</code>
+</td>
+</tr>
+</table>
 
 ## Prerequisites
 
@@ -62,9 +153,19 @@ just migrate
 just dev
 ```
 
-Set `DATABASE_URL` to a PostgreSQL connection URL with the `postgresql+psycopg` scheme. The example uses port 5441 on localhost. The production image sets `ENVIRONMENT=production`, disables debug and interactive docs, and requires an explicit `DATABASE_URL`. Inject this connection URL into the migration job and API service. Run `.venv/bin/alembic upgrade head` once before starting workers. Schema migrations leave a new database empty. Run `just seed seeders/todos.py` for demo data or pass a Todo CSV path to the script. Use `just migration-generate "description"` to draft subsequent schema changes and review the generated migration.
+Set `DATABASE_URL` to a PostgreSQL connection URL with the `postgresql+psycopg` scheme. The example uses port 5441 on
+localhost. The production image sets `ENVIRONMENT=production`, disables debug and interactive docs, and requires an
+explicit `DATABASE_URL`. Inject this connection URL into the migration job and API service. Run `.venv/bin/alembic
+upgrade head` once before starting workers.
+Schema migrations leave a new database empty. Use `just migration-generate "description"` to draft a revision.
 
-`/health` checks the process. `/ready` also checks access to the migrated todos table and returns 503 when storage is unavailable. Database-backed tests require Docker. The pytest fixture starts one disposable PostgreSQL 17 server per pytest session, and Alembic migrates a fresh schema for each client fixture. Pure unit tests can run without Docker.
+To load optional demo data after migrating, run `just seed seeders/todos.py`. To import your existing Todo CSV, run
+`just seed seeders/todos.py path/to/todos.csv`. The seeder preserves IDs and display order and skips existing IDs.
+You can pass another trusted Python seeder script and its arguments to the same recipe.
+
+`/health` checks the process. `/ready` also checks access to the migrated todos table and returns 503 when storage is
+unavailable. Database-backed tests require Docker. The pytest fixture starts one disposable PostgreSQL 17 server per
+pytest session, and Alembic migrates a fresh schema for each client fixture. Pure unit tests can run without Docker.
 
 ## Running Commands
 
