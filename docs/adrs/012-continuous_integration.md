@@ -10,7 +10,7 @@ Commit hooks can be skipped and never run on the server. A pull request needs a 
 
 Use three GitHub Actions workflows that call the project's `just` recipes:
 
-- **CI** runs lint, formatting and type checks in parallel jobs on every pull request.
+- **Checks** runs lint, formatting and type checks in parallel jobs on every pull request.
 - **Tests** runs the suite with a coverage threshold. It skips pull requests that only touch `docs/` or Markdown.
 - **Release image** builds and exercises the container. It skips the same changes, and those that only touch `tests/`.
 

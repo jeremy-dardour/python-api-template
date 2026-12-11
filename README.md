@@ -125,7 +125,7 @@ Test runner (+ <code>pytest-cov</code> for coverage)
 CI (lint, format, types, tests)
 </td>
 <td>
-<code>.github/workflows/ci.yml</code>
+<code>.github/workflows/</code>
 </td>
 </tr>
 </table>
@@ -219,7 +219,7 @@ Coverage is measured against the `app` package via `pytest-cov`.
 
 ## CI
 
-The [CI workflow](.github/workflows/ci.yml) runs lint, the architecture checker, formatting, and type checks.
+The [checks workflow](.github/workflows/checks.yml) runs lint, the architecture checker, formatting, and type checks.
 The [test workflow](.github/workflows/test.yml) skips pull requests that touch only Markdown files or files under
 `docs/`. The [release image workflow](.github/workflows/test-image.yml) also excludes `tests/`. All three workflows
 run on pushes to `main`. See the [CI decision](docs/adrs/012-continuous_integration.md).
