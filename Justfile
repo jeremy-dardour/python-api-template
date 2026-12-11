@@ -1,3 +1,6 @@
+# Export .env so each worktree can choose its own ports.
+set dotenv-load
+
 setup:
     uv sync
     uv run prek install

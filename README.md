@@ -153,10 +153,22 @@ just migrate
 just dev
 ```
 
-Set `DATABASE_URL` to a PostgreSQL connection URL with the `postgresql+psycopg` scheme. The example uses port 5441 on
-localhost. The production image sets `ENVIRONMENT=production`, disables debug and interactive docs, and requires an
-explicit `DATABASE_URL`. Inject this connection URL into the migration job and API service. Run `.venv/bin/alembic
-upgrade head` once before starting workers.
+### Several worktrees at once
+
+Each worktree needs its own `.env`. Copy `.env.example`, then give `UVICORN_PORT` and `POSTGRES_HOST_PORT` values that
+no other worktree uses. `DATABASE_URL` follows the PostgreSQL port. Compose names the database after the folder, so
+worktrees with different folder names keep separate data. Run `docker compose down -v` before deleting a worktree to
+remove its database. Tests pick free ports themselves and need no setup.
+
+### Configuration
+
+Set `DATABASE_URL` to a PostgreSQL connection URL with the `postgresql+psycopg` scheme. Unknown variables in `.env` are
+ignored, so check the spelling if a setting has no effect.
+
+The production image sets `ENVIRONMENT=production`, disables debug and interactive docs, and requires an explicit
+`DATABASE_URL`. Inject this connection URL into the migration job and API service. Run `.venv/bin/alembic upgrade head`
+once before starting workers.
+
 Schema migrations leave a new database empty. Use `just migration-generate "description"` to draft a revision.
 
 To load optional demo data after migrating, run `just seed seeders/todos.py`. To import your existing Todo CSV, run

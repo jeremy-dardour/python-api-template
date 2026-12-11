@@ -10,6 +10,8 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
+        # .env also holds ports for Uvicorn and Compose.
+        extra="ignore",
     )
 
     # App
