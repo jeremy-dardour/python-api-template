@@ -47,11 +47,16 @@ commit there could fail once the client has already been told that the write suc
 
 **Capacity.** Each process has 40 worker threads by default, but SQLAlchemy's default pool allows 5 connections plus
 10 overflow. A read keeps its connection from its first query until the response is sent. The sixteenth concurrent
-database request therefore waits up to 30 seconds for a connection, then fails. Waiting requests also occupy worker
+database request therefore waits up to 5 seconds for a connection, then fails. Waiting requests also occupy worker
 threads, which can delay every other `def` handler. `/health` is `async def`, so it needs neither a thread nor a
 connection. `/ready` needs both and can fail under saturation. Size the pool, threads and replicas together, and keep
 the total number of connections below the server's limit. Reconsider async access if threads run out while connections
 are free.
+
+**Timeouts.** Waiting for a pooled connection and opening a new one are each limited to 5 seconds, so requests fail fast
+when the database is unreachable. Neither limit stops a query that is already running. Set `statement_timeout` on the
+runtime database role, for example `ALTER ROLE api SET statement_timeout = '10s'`. Setting it on the role leaves
+migrations, which run as another role, free to take longer.
 
 **Transactions.** The template has no write use case yet: every todo endpoint is read-only. The first write should
 inject the session into its service as described above and add a test that a failed use case leaves no partial update.

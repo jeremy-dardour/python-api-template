@@ -16,7 +16,13 @@ class Base(DeclarativeBase):
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncGenerator[None]:
     """Own one connection pool per application process."""
-    engine = create_engine(get_settings().require_database_url(), pool_pre_ping=True)
+    engine = create_engine(
+        get_settings().require_database_url(),
+        pool_pre_ping=True,
+        # The defaults, 30 and 130 seconds, hold a worker thread long after most callers have given up.
+        pool_timeout=5,
+        connect_args={"connect_timeout": 5},
+    )
     application.state.engine = engine
     try:
         yield
