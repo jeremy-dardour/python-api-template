@@ -90,9 +90,10 @@ def _handle_validation_error(request: Request, exc: RequestValidationError) -> J
     )
 
 
-def _handle_unhandled_error(request: Request, _exc: Exception) -> JSONResponse:
+def _handle_unhandled_error(request: Request, exc: Exception) -> JSONResponse:
     """Catch-all that logs the traceback and returns a generic 500 with no internals leaked."""
-    logger.exception("unhandled_error", method=request.method, path=request.url.path)
+    # Starlette runs this handler in a worker thread, where there is no current exception to pick up.
+    logger.error("unhandled_error", method=request.method, path=request.url.path, exc_info=exc)
     response = _problem_response(
         ProblemDetail(
             title="Internal Server Error",

@@ -12,6 +12,8 @@ class Settings(BaseSettings):
         case_sensitive=False,
         # .env also holds ports for Uvicorn and Compose.
         extra="ignore",
+        # A startup error would otherwise print part of DATABASE_URL, which can include the password.
+        hide_input_in_errors=True,
     )
 
     # App
@@ -24,7 +26,7 @@ class Settings(BaseSettings):
 
     database_url: SecretStr | None = None
 
-    # CORS
+    # Only same-origin browser access works until CORS_ORIGINS is set.
     cors_origins: list[str] = []
 
     @model_validator(mode="after")

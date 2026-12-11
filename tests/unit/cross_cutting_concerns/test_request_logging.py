@@ -63,12 +63,18 @@ async def test_generates_request_id_when_absent(client: AsyncClient) -> None:
     assert uuid.UUID(generated).version == 4
 
 
-async def test_echoes_incoming_request_id(client: AsyncClient) -> None:
-    incoming = "client-supplied-id"
-
+@pytest.mark.parametrize("incoming", ["client-supplied-id", "Az09._-".ljust(128, "x")])
+async def test_echoes_incoming_request_id(client: AsyncClient, incoming: str) -> None:
     response = await client.get("/health", headers={"X-Request-ID": incoming})
 
     assert response.headers["X-Request-ID"] == incoming
+
+
+@pytest.mark.parametrize("incoming", [b"", b"x" * 129, b"has space", b'quote"', b"caf\xe9"])
+async def test_replaces_invalid_request_id(client: AsyncClient, incoming: bytes) -> None:
+    response = await client.get("/health", headers=[(b"X-Request-ID", incoming)])
+
+    assert uuid.UUID(response.headers["X-Request-ID"]).version == 4
 
 
 async def test_logs_request_summary(client: AsyncClient) -> None:
@@ -92,6 +98,17 @@ async def test_unhandled_error_log_carries_request_id(error_client: AsyncClient)
     error_logs = [entry for entry in logs if entry["event"] == "unhandled_error"]
     assert len(error_logs) == 1
     assert error_logs[0]["request_id"] == "err-id"
+
+
+async def test_unhandled_error_log_carries_traceback(
+    error_client: AsyncClient, captured_root_output: io.StringIO
+) -> None:
+    _ = await error_client.get("/boom")
+
+    output = captured_root_output.getvalue()
+    assert "unhandled_error" in output
+    assert "Traceback (most recent call last)" in output
+    assert "RuntimeError: boom" in output
 
 
 async def test_access_line_emitted_on_crash(error_client: AsyncClient) -> None:

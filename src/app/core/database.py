@@ -22,6 +22,8 @@ async def lifespan(application: FastAPI) -> AsyncGenerator[None]:
         # The defaults, 30 and 130 seconds, hold a worker thread long after most callers have given up.
         pool_timeout=5,
         connect_args={"connect_timeout": 5},
+        # Query values can hold personal data, and a failed query is logged with its traceback.
+        hide_parameters=True,
     )
     application.state.engine = engine
     try:

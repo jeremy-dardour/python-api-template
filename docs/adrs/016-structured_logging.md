@@ -10,8 +10,9 @@ crash.
 ## Decision
 
 Use structlog on top of standard logging. Render JSON in production and console output in development. The logging
-middleware clears the log context on entry, binds the incoming `X-Request-ID` or a new UUID, and writes one access
-line in a `finally` block. A processor adds the service name and version.
+middleware clears the log context on entry, binds a request ID, and writes one access line in a `finally` block. The
+ID is the incoming `X-Request-ID` if it has 1 to 128 letters, digits, dots, underscores or hyphens, and a new UUID
+otherwise. A processor adds the service name and version.
 
 ## Rationale
 
@@ -34,5 +35,8 @@ bound when a request crashes. The `finally` block means a crash still gets its a
 The CORS middleware wraps the whole application so that browsers can read error responses. It answers preflight
 requests before they reach the logging middleware, so preflights get no access line and no request ID.
 
-Uvicorn's own access log is silenced to avoid duplicates. An incoming request ID is accepted as sent, so treat it as a
-correlation hint. Trace and span IDs can be added as another processor when tracing is introduced.
+Uvicorn's own access log is silenced to avoid duplicates. Clients choose their request IDs, so an ID is a correlation
+hint and may not be unique. Trace and span IDs can be added as another processor when tracing is introduced.
+
+A crash logs its traceback twice, both times with the request ID: as `unhandled_error` from the exception handler and as
+`Exception in ASGI application` from Uvicorn.

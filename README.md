@@ -20,6 +20,8 @@ Personal template for Python API projects.
 
 - Authentication and authorization
 - Rate limiting
+- Reverse proxy limits on request size and duration
+- Pagination
 - Observability (tracing and metrics, e.g. OpenTelemetry)
 - A chosen HTTP client library
 - Secret management strategy
@@ -170,8 +172,11 @@ run `docker compose down -v`, which deletes the local data, then `just db-up` an
 data, set `POSTGRES_DB` to the name the volume was created with.
 
 The production image sets `ENVIRONMENT=production`, disables debug and interactive docs, and requires an explicit
-`DATABASE_URL`. Inject this connection URL into the migration job and API service. Run `.venv/bin/alembic upgrade head`
-once before starting workers.
+`DATABASE_URL`. Run `.venv/bin/alembic upgrade head` once before starting workers.
+
+Give the migration job a `DATABASE_URL` whose role owns the schema, and the API one whose role can only access data.
+When the database is reached over an untrusted network, add `sslmode=verify-full` to the URL and point `sslrootcert` at
+the server's CA certificate.
 
 Schema migrations leave a new database empty. Use `just migration-generate "description"` to draft a revision.
 

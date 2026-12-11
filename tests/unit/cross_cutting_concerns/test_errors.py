@@ -188,6 +188,11 @@ class TestHTTPException:
         assert response.headers["content-type"] == PROBLEM_JSON
         assert OBJECT.validate_json(response.content)["instance"] == "/does-not-exist"
 
+    async def test_trailing_slash_does_not_redirect(self, client: AsyncClient) -> None:
+        response = await client.get("/api/v1/hello-world/")
+
+        assert response.status_code == 404
+
     async def test_unsupported_method_preserves_allow_header(self, client: AsyncClient) -> None:
         response = await client.post("/health")
 

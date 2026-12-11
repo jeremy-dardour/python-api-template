@@ -10,8 +10,8 @@ tests/
 *.md
 # Keep README.md: hatchling needs it to build the project wheel (pyproject `readme`).
 !README.md
-.env
-.env.*
+**/.env
+**/.env.*
 !.env.example
 .ruff_cache/
 .pytest_cache/

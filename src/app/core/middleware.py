@@ -1,3 +1,4 @@
+import re
 import time
 import uuid
 from collections.abc import Mapping
@@ -11,6 +12,9 @@ from starlette.responses import Response
 from starlette.types import ASGIApp
 
 logger = structlog.stdlib.get_logger()
+
+# Every log line repeats the ID, so limit what a client can put in it.
+_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
 
 def _root_path(scope: Mapping[str, object]) -> str:
@@ -34,7 +38,9 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
         # middleware and renders the 500); we want request_id still bound when its handler logs.
         # Clearing here keeps each request isolated without removing the binding on the error path.
         structlog.contextvars.clear_contextvars()
-        request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+        request_id = request.headers.get("X-Request-ID", "")
+        if not _REQUEST_ID.fullmatch(request_id):
+            request_id = str(uuid.uuid4())
         response_headers(request)["X-Request-ID"] = request_id
         _ = structlog.contextvars.bind_contextvars(request_id=request_id)
 

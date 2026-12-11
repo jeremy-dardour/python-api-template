@@ -29,6 +29,8 @@ api = Api(
     docs_url=settings.docs_url,
     redoc_url=settings.redoc_url,
     openapi_url=settings.openapi_url,
+    # The redirect copies the Host header, and points to http:// behind a proxy that terminates TLS.
+    redirect_slashes=False,
 )
 
 api.add_middleware(SecurityHeadersMiddleware, environment=settings.environment)

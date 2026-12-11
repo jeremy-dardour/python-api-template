@@ -11,6 +11,19 @@ def test_production_rejects_debug() -> None:
         _ = Settings(environment="production", debug=True)
 
 
+def test_startup_error_hides_the_database_password(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    # Pydantic truncates the input it prints, so only a short URL would reveal the password.
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:hunter2@h/d")
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("DEBUG", "true")
+
+    with pytest.raises(ValidationError) as error:
+        _ = Settings()
+
+    assert "hunter2" not in str(error.value)
+
+
 def test_env_file_can_hold_ports_for_other_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("DATABASE_URL", raising=False)

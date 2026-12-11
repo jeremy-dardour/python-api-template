@@ -15,7 +15,7 @@ ENV ENVIRONMENT=production \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=0
 
-RUN groupadd --system app && useradd --system --gid app app
+RUN groupadd --system --gid 999 app && useradd --system --uid 999 --gid app app
 
 WORKDIR /app
 
@@ -33,7 +33,8 @@ COPY migrations/ migrations/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev
 
-USER app
+# Numeric, because Kubernetes cannot check a user name against runAsNonRoot.
+USER 999
 
 EXPOSE 8000
 
