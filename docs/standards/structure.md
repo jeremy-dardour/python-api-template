@@ -91,6 +91,10 @@ decision](../adrs/013-dependency_injection.md).
 
 ## Feature boundaries and typing
 
+Fix types where the project defines them. Narrow dynamic framework values at the boundary before passing them to
+callers. Keep casts local to the boundary and explain the invariant that makes each cast safe. Keep `reportAny` enabled
+file-wide. When a framework typing gap requires a suppression, name the diagnostic and explain why it applies.
+
 Annotate inputs and return values at every layer. HTTP schemas own the wire format. A service can explicitly map ORM
 results to the declared response schema while the session is open. The repository owns persistence operations; the
 service owns business decisions and the point at which the whole use case succeeds.

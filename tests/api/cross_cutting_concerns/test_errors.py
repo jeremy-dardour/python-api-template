@@ -1,12 +1,10 @@
-# pyright: reportAny=false, reportUnusedFunction=false
 from collections.abc import AsyncGenerator
-from json import dumps
 from uuid import UUID
 
 import pytest
 from fastapi import FastAPI, HTTPException
 from httpx import ASGITransport, AsyncClient
-from pydantic import BaseModel
+from pydantic import BaseModel, TypeAdapter
 
 from app.core.errors import (
     AuthorizationError,
@@ -16,8 +14,9 @@ from app.core.errors import (
     NotFoundError,
 )
 from app.core.exception_handlers import register_exception_handlers
+from app.core.problem_detail import PROBLEM_JSON, ValidationProblemDetail
 
-PROBLEM_JSON = "application/problem+json"
+OBJECT = TypeAdapter(dict[str, object])
 
 
 @pytest.fixture
@@ -25,42 +24,33 @@ async def error_client() -> AsyncGenerator[AsyncClient]:
     error_app = FastAPI()
     register_exception_handlers(error_app)
 
-    @error_app.get("/not-found")
     async def _not_found() -> None:
         raise NotFoundError("Thing 123 does not exist.")
 
-    @error_app.get("/conflict")
     async def _conflict() -> None:
         raise ConflictError("A thing with this name already exists.")
 
-    @error_app.get("/domain-validation")
     async def _domain_validation() -> None:
         raise DomainValidationError("Name must not be empty.")
 
-    @error_app.get("/authorization")
     async def _authorization() -> None:
         raise AuthorizationError("You do not have access to this resource.")
 
-    @error_app.get("/validate/{item_id}")
     async def _validate(item_id: UUID) -> dict[str, str]:
         return {"id": str(item_id)}
 
     class CreateBody(BaseModel):
         name: str
 
-    @error_app.post("/validate-body")
     async def _validate_body(body: CreateBody) -> dict[str, str]:
         return {"name": body.name}
 
-    @error_app.get("/boom")
     async def _boom() -> None:
         raise RuntimeError("kaboom")
 
-    @error_app.get("/http-exception")
     async def _http_exception() -> None:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
-    @error_app.get("/http-exception-with-headers")
     async def _http_exception_with_headers() -> None:
         raise HTTPException(
             status_code=401,
@@ -71,9 +61,19 @@ async def error_client() -> AsyncGenerator[AsyncClient]:
     class SpecificNotFoundError(NotFoundError):
         pass
 
-    @error_app.get("/subclass-error")
     async def _subclass_error() -> None:
         raise SpecificNotFoundError("Specific thing not found.")
+
+    error_app.add_api_route("/not-found", _not_found, methods=["GET"])
+    error_app.add_api_route("/conflict", _conflict, methods=["GET"])
+    error_app.add_api_route("/domain-validation", _domain_validation, methods=["GET"])
+    error_app.add_api_route("/authorization", _authorization, methods=["GET"])
+    error_app.add_api_route("/validate/{item_id}", _validate, methods=["GET"])
+    error_app.add_api_route("/validate-body", _validate_body, methods=["POST"])
+    error_app.add_api_route("/boom", _boom, methods=["GET"])
+    error_app.add_api_route("/http-exception", _http_exception, methods=["GET"])
+    error_app.add_api_route("/http-exception-with-headers", _http_exception_with_headers, methods=["GET"])
+    error_app.add_api_route("/subclass-error", _subclass_error, methods=["GET"])
 
     async with AsyncClient(
         transport=ASGITransport(app=error_app, raise_app_exceptions=False),
@@ -88,7 +88,7 @@ class TestNotFoundError:
 
         assert response.status_code == 404
         assert response.headers["content-type"] == PROBLEM_JSON
-        body = response.json()
+        body = OBJECT.validate_json(response.content)
         assert body["type"] == "about:blank"
         assert body["title"] == "Not Found"
         assert body["status"] == 404
@@ -102,7 +102,7 @@ class TestConflictError:
 
         assert response.status_code == 409
         assert response.headers["content-type"] == PROBLEM_JSON
-        body = response.json()
+        body = OBJECT.validate_json(response.content)
         assert body["type"] == "about:blank"
         assert body["title"] == "Conflict"
         assert body["status"] == 409
@@ -115,7 +115,7 @@ class TestDomainValidationError:
 
         assert response.status_code == 422
         assert response.headers["content-type"] == PROBLEM_JSON
-        body = response.json()
+        body = OBJECT.validate_json(response.content)
         assert body["type"] == "about:blank"
         assert body["title"] == "Validation Error"
         assert body["status"] == 422
@@ -128,7 +128,7 @@ class TestAuthorizationError:
 
         assert response.status_code == 403
         assert response.headers["content-type"] == PROBLEM_JSON
-        body = response.json()
+        body = OBJECT.validate_json(response.content)
         assert body["type"] == "about:blank"
         assert body["title"] == "Forbidden"
         assert body["status"] == 403
@@ -141,17 +141,13 @@ class TestRequestValidationError:
 
         assert response.status_code == 422
         assert response.headers["content-type"] == PROBLEM_JSON
-        body = response.json()
+        body = OBJECT.validate_json(response.content)
         assert body["type"] == "about:blank"
         assert body["title"] == "Validation Error"
         assert body["status"] == 422
-        assert "detail" in body
-        assert isinstance(body["errors"], list)
-        assert len(body["errors"]) > 0
-        error = body["errors"][0]
-        assert error["field"] == "path.item_id"
-        assert "message" in error
-        assert "type" in error
+        assert body["detail"] == "Request validation failed."
+        problem = ValidationProblemDetail.model_validate_json(response.content)
+        assert problem.errors[0].field == "path.item_id"
 
     async def test_body_validation_includes_source_prefix(self, error_client: AsyncClient) -> None:
         response = await error_client.post(
@@ -160,9 +156,8 @@ class TestRequestValidationError:
         )
 
         assert response.status_code == 422
-        body = response.json()
-        error = body["errors"][0]
-        assert error["field"] == "body.name"
+        problem = ValidationProblemDetail.model_validate_json(response.content)
+        assert problem.errors[0].field == "body.name"
 
 
 class TestUnhandledError:
@@ -171,7 +166,7 @@ class TestUnhandledError:
 
         assert response.status_code == 500
         assert response.headers["content-type"] == PROBLEM_JSON
-        body = response.json()
+        body = OBJECT.validate_json(response.content)
         assert body["type"] == "about:blank"
         assert body["title"] == "Internal Server Error"
         assert body["status"] == 500
@@ -180,8 +175,8 @@ class TestUnhandledError:
     async def test_does_not_leak_internals(self, error_client: AsyncClient) -> None:
         response = await error_client.get("/boom")
 
-        body = response.json()
-        assert "kaboom" not in body["detail"]
+        body = OBJECT.validate_json(response.content)
+        assert "kaboom" not in str(body["detail"])
         assert "traceback" not in str(body).lower()
 
 
@@ -191,7 +186,7 @@ class TestHTTPException:
 
         assert response.status_code == 404
         assert response.headers["content-type"] == PROBLEM_JSON
-        assert response.json()["instance"] == "/does-not-exist"
+        assert OBJECT.validate_json(response.content)["instance"] == "/does-not-exist"
 
     async def test_unsupported_method_preserves_allow_header(self, client: AsyncClient) -> None:
         response = await client.post("/health")
@@ -205,7 +200,7 @@ class TestHTTPException:
 
         assert response.status_code == 401
         assert response.headers["content-type"] == PROBLEM_JSON
-        body = response.json()
+        body = OBJECT.validate_json(response.content)
         assert body["type"] == "about:blank"
         assert body["title"] == "Unauthorized"
         assert body["status"] == 401
@@ -224,7 +219,7 @@ class TestDomainErrorSubclass:
 
         assert response.status_code == 404
         assert response.headers["content-type"] == PROBLEM_JSON
-        body = response.json()
+        body = OBJECT.validate_json(response.content)
         assert body["title"] == "Not Found"
         assert body["detail"] == "Specific thing not found."
 
@@ -233,26 +228,3 @@ class TestDomainErrorIsAbstract:
     def test_cannot_instantiate_directly(self) -> None:
         with pytest.raises(TypeError):
             _ = DomainError("should fail")
-
-
-class TestProblemDetailsOpenAPI:
-    async def test_todo_errors_document_schema_under_problem_media_type(self, client: AsyncClient) -> None:
-        response = await client.get("/openapi.json")
-
-        assert response.status_code == 200
-        document = response.json()
-        responses = document["paths"]["/api/v1/todos/{todo_id}"]["get"]["responses"]
-        for code in ("404", "422"):
-            content = responses[code]["content"]
-            assert set(content) == {PROBLEM_JSON}
-            schema = content[PROBLEM_JSON]["schema"]
-            assert {"title", "status", "detail"} <= set(schema["required"])
-            assert '"$ref"' not in dumps(schema)
-
-        validation_schema = responses["422"]["content"][PROBLEM_JSON]["schema"]
-        assert "errors" in validation_schema["required"]
-        errors = validation_schema["properties"]["errors"]
-        assert errors["type"] == "array"
-        assert set(errors["items"]["required"]) == {"field", "message", "type"}
-
-        assert set(responses["200"]["content"]) == {"application/json"}

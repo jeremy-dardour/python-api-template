@@ -1,15 +1,25 @@
 from copy import deepcopy
-from typing import cast, override
+from typing import TypeGuard, override
 
 from fastapi import FastAPI
 from pydantic.json_schema import JsonSchemaValue
 
 from app.core.problem_detail import VALIDATION_ERROR_RESPONSE_EXAMPLE
 
-_FASTAPI_VALIDATION_RESPONSE = {
-    "description": "Validation Error",
-    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HTTPValidationError"}}},
-}
+_FASTAPI_VALIDATION_SCHEMA = "#/components/schemas/HTTPValidationError"
+_HTTP_METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
+
+
+def _is_object(value: object) -> TypeGuard[dict[object, object]]:
+    return isinstance(value, dict)
+
+
+def _object_at(document: object, *keys: str) -> dict[object, object] | None:
+    for key in keys:
+        if not _is_object(document):
+            return None
+        document = document.get(key)
+    return document if _is_object(document) else None
 
 
 class Api(FastAPI):
@@ -21,15 +31,17 @@ class Api(FastAPI):
         if self.openapi_schema is not None:
             return self.openapi_schema
         document = super().openapi()
-        paths = cast("dict[str, dict[str, JsonSchemaValue]]", document["paths"])
+        paths = _object_at(document, "paths") or {}
         for path in paths.values():
+            if not _is_object(path):
+                continue
             for method, operation in path.items():
-                if method not in {"get", "put", "post", "delete", "options", "head", "patch", "trace"}:
+                if method not in _HTTP_METHODS:
                     continue
-                responses = cast("dict[str, JsonSchemaValue]", operation.get("responses", {}))
-                if responses.get("422") == _FASTAPI_VALIDATION_RESPONSE:
-                    responses["422"] = {
-                        "description": "Validation Error",
-                        **deepcopy(VALIDATION_ERROR_RESPONSE_EXAMPLE),
-                    }
+                validation = _object_at(operation, "responses", "422")
+                if validation is None:
+                    continue
+                schema = _object_at(validation, "content", "application/json", "schema")
+                if schema is not None and schema.get("$ref") == _FASTAPI_VALIDATION_SCHEMA:
+                    validation.update(deepcopy(VALIDATION_ERROR_RESPONSE_EXAMPLE))
         return document

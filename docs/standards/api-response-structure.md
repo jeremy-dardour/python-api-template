@@ -71,7 +71,7 @@ All errors conform to Problem Details. Content-Type: `application/problem+json`.
   "type": "about:blank",
   "title": "Validation Error",
   "status": 422,
-  "detail": "Request body contains invalid fields.",
+  "detail": "Request validation failed.",
   "errors": [
     {
       "field": "body.name",

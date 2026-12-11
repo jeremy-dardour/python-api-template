@@ -1,5 +1,6 @@
 import time
 import uuid
+from collections.abc import Mapping
 from http import HTTPStatus
 from typing import cast, override
 
@@ -12,8 +13,14 @@ from starlette.types import ASGIApp
 logger = structlog.stdlib.get_logger()
 
 
+def _root_path(scope: Mapping[str, object]) -> str:
+    root_path = scope.get("root_path")
+    return root_path if isinstance(root_path, str) else ""
+
+
 def response_headers(request: Request) -> dict[str, str]:
     """Share headers with Starlette's error handler outside the middleware stack."""
+    # This helper owns the scope key and initializes it with the header dictionary.
     return cast("dict[str, str]", request.scope.setdefault("app.response_headers", {}))
 
 
@@ -75,8 +82,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers.update(headers)
         if (
             self.environment != "production"
-            and request.url.path.removeprefix(cast("str", request.scope.get("root_path", "")))
-            in {"/docs", "/docs/oauth2-redirect", "/redoc"}
+            and request.url.path.removeprefix(_root_path(request.scope)) in {"/docs", "/docs/oauth2-redirect", "/redoc"}
             and response.headers.get("content-type", "").startswith("text/html")
         ):
             response.headers["Content-Security-Policy"] += (

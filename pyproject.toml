@@ -61,6 +61,7 @@ select = [
     "T20",   # no print statements
     "N",     # pep8 naming
     "FAST",  # FastAPI-specific rules
+    "PGH003", # require diagnostic codes on type ignores
     "ERA",   # no commented-out code
 ]
 ignore = []

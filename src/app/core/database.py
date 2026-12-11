@@ -1,6 +1,6 @@
-from collections.abc import AsyncGenerator, Iterator
+from collections.abc import AsyncGenerator, Iterator, Mapping
 from contextlib import asynccontextmanager
-from typing import Annotated, cast
+from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request
 from sqlalchemy import Engine, create_engine
@@ -24,11 +24,19 @@ async def lifespan(application: FastAPI) -> AsyncGenerator[None]:
         engine.dispose()
 
 
+def _get_engine(scope: Mapping[str, object]) -> Engine:
+    application = scope.get("app")
+    if not isinstance(application, FastAPI):
+        raise RuntimeError("The database session requires a FastAPI application")
+    engine: object = getattr(application.state, "engine", None)
+    if not isinstance(engine, Engine):
+        raise RuntimeError("The application lifespan did not initialize the database engine")
+    return engine
+
+
 def get_session(request: Request) -> Iterator[Session]:
     """Close the request session and roll back unfinished work on exit."""
-    application = cast("FastAPI", request.app)
-    engine = cast("Engine", application.state.engine)
-    with Session(engine) as session:
+    with Session(_get_engine(request.scope)) as session:
         yield session
 
 
