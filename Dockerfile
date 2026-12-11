@@ -41,4 +41,6 @@ EXPOSE 8000
 # endpoints directly and ignore it. Add one in docker-compose if you run plain Docker.
 
 # Run the venv entrypoint directly: no uv resolution at boot, and it works cleanly as non-root.
-CMD [".venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# h11 caps the size of request headers. The default httptools parser does not, so a client could exhaust the
+# container's memory by sending endless headers.
+CMD [".venv/bin/uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--http", "h11"]
