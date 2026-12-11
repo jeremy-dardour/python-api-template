@@ -1,21 +1,24 @@
 # ADR 003: Group the application by technical layer
 
-**Status:** Accepted (2026-06-05)
-
-**Superseded by:** [ADR 010](010-application_structure_feature_based.md)
+**Status:** Superseded by [ADR 010](010-application_structure_feature_based.md) (2026-06-13). Accepted 2026-06-05.
 
 ## Context
 
-The first version had few domains and needed a predictable project layout.
+The template starts with no known domains and needs a predictable layout.
 
 ## Decision
 
-Group routes, services and repositories in separate top-level directories.
+Group routers, services, repositories, schemas and models in separate top-level directories.
 
 ## Rationale
 
-A technical layer gave each class of responsibility a stable home before domains were known.
+With no domains to organize around, technical responsibility is the only stable axis. Dependencies run one way:
+routers call services, and services call repositories.
+
+## Alternatives
+
+- **Group by feature:** better for an application with many domains, but speculative while there are none.
 
 ## Consequences
 
-Working on one feature requires visiting several directories. ADR 010 later changed the grouping.
+Working on one feature means visiting several directories. Reconsider when that cost becomes visible.

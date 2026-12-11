@@ -1,34 +1,33 @@
 # Python API template
 
-This is an opinionated FastAPI template backed by PostgreSQL, SQLAlchemy, and Alembic. See [README.md](README.md) for
-setup and [Justfile](Justfile) for commands.
+FastAPI, PostgreSQL, SQLAlchemy and Alembic. This repository is public: never commit secrets or personal information.
 
-## Changes
+## Read before changing
 
-- Follow [application structure](docs/standards/structure.md) for feature layers and transaction ownership. Keep imports
-  within the same feature or use the documented infrastructure and composition boundaries. Business features must never
-  import one another directly.
-- Propose any new kind of feature module before adding it. Update the structure standard and
-  [checker](scripts/check_structure.py) together when the new module type is accepted.
-- Follow the [FastAPI wiring](docs/standards/fast-api.md) and [response](docs/standards/api-response-structure.md)
-  standards when changing HTTP routes. Follow the [testing standard](docs/standards/testing.md) when adding or changing
-  behavior.
-- Run `just check-all` and `just test` after code changes. Run `just test-image` for changes to PostgreSQL, migrations,
-  or the release image. Report any check you could not run.
-- Keep secrets out of commits. Follow the [commit format](docs/standards/commit-format.md) when committing.
+| Change | Standard |
+| --- | --- |
+| Any Python code | [python.md](docs/standards/python.md) |
+| Features, imports between modules, transactions | [structure.md](docs/standards/structure.md) |
+| Routes, dependency providers, startup resources | [fast-api.md](docs/standards/fast-api.md) |
+| Response or error formats | [api-response-structure.md](docs/standards/api-response-structure.md) |
+| Behavior or tests | [testing.md](docs/standards/testing.md) |
+| Commits | [commit-format.md](docs/standards/commit-format.md) |
 
-## Python conventions
+## Verify
 
-- Use `def` for synchronous work. Use `async def` when the implementation awaits or the framework requires an async
-  callable.
-- Use descriptive names, put private helpers before their callers, and give public functions and methods a one-line
-  docstring.
-- Repeat the annotation when overriding a typed class attribute. Fix type errors at the source and explain any
-  suppression that remains necessary.
+- Run `just check-all` and `just test` after code changes. Tests need Docker.
+- Run `just test-image` after changing the Dockerfile, Compose files, dependencies, settings, or database connection and
+  startup code.
+- Pre-commit hooks run on every commit. Fix what they report; never use `--no-verify`.
+- Report any check you could not run.
 
-## Documentation
+## Decisions and records
 
-- Keep every line in tracked Markdown files at or below 120 characters.
-
-- Record architectural tradeoffs in [ADRs](docs/adrs/decisions.md) and current rules in [standards](docs/standards/).
-- Record completed work in [session logs](docs/sessions/) when closing a session.
+- Propose a new kind of feature file before adding it. Update [structure.md](docs/standards/structure.md) and
+  [check_structure.py](scripts/check_structure.py) together.
+- Add a rule to a standard when the same review comment comes up twice, or when a new choice emerges and a pattern is
+  decided. Explain why in the standard. Create a new standard only when no existing one covers the topic.
+- Enforce a rule in lint when a tool can check it without false alarms. Prefer an existing Ruff or basedpyright rule
+  over a custom script, and keep the written rule only if its reason helps someone fix the error.
+- Record decisions with real tradeoffs in [docs/adrs/](docs/adrs/decisions.md). Session logs live in
+  [docs/sessions/](docs/sessions/).

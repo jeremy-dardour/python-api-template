@@ -42,6 +42,21 @@ NOT_FOUND_RESPONSE_EXAMPLE: dict[str, object] = {
     },
 }
 
+SERVICE_UNAVAILABLE_RESPONSE_EXAMPLE: dict[str, object] = {
+    "content": {
+        PROBLEM_JSON: {
+            "schema": ProblemDetail.model_json_schema(mode="serialization"),
+            "example": {
+                "type": "about:blank",
+                "title": "Service Unavailable",
+                "status": 503,
+                "detail": "Database is unavailable.",
+                "instance": "/ready",
+            },
+        }
+    },
+}
+
 VALIDATION_ERROR_RESPONSE_EXAMPLE: dict[str, object] = {
     "content": {
         PROBLEM_JSON: {

@@ -1,22 +1,40 @@
-# ADR 015: Return typed successes and Problem Details errors
+# ADR 015: Return bare successes and Problem Details errors
 
-**Status:** Accepted (2026-06-16)
+**Status:** Accepted (2026-06-16). Amended 2026-12-11.
 
 ## Context
 
-Clients need predictable success models, validation feedback and consistent error handling.
+Clients need predictable success bodies, field-level validation feedback and one way to read errors.
 
 ## Decision
 
-Return bare Pydantic response models on success and RFC 9457 application/problem+json on errors. Put HTTP
-metadata in headers.
+Return the declared response type directly on success, without an envelope. Return errors as [RFC
+9457](https://www.rfc-editor.org/rfc/rfc9457.html) Problem Details with `application/problem+json`. Put HTTP metadata
+in headers. Pagination totals and cursors are part of the result, so they belong in the body.
 
 ## Rationale
 
-Clients can deserialize the success model directly and use one error parser with an errors extension for invalid
-fields.
+Clients deserialize successes straight into their own types, and OpenAPI shows those types without a wrapper. Every
+error shares the same core fields. Request validation adds an `errors` list with the location, message and type of
+each problem.
+
+## Alternatives
+
+- **A `{"data": ..., "meta": ...}` envelope:** makes every client unwrap the body, for metadata that headers can
+  carry.
+- **JSON:API:** brings a resource model, query conventions and compound documents that this API does not need.
+- **FastAPI defaults:** workable, but `detail` is a string for some errors and a list for others.
 
 ## Consequences
 
-The runtime error handlers and OpenAPI schema must agree. Declare the validation response centrally and document
-feature-specific errors on the route.
+Handlers and OpenAPI can drift apart, so tests should check both. The application publishes the request validation 422
+centrally. Routes declare their own errors, such as the 404 for a missing todo and the 503 from `/ready`.
+
+Every error uses `about:blank` as its `type`, so clients can only branch on the status code. Define specific types if
+they need to tell apart two errors with the same status. Two limits follow for 422 responses:
+
+- The title is "Validation Error", although the RFC recommends the standard status phrase for `about:blank`.
+- A broken business rule (`DomainValidationError`) also returns 422, but without `errors`. A route that raises it must
+  declare a 422 response that covers both shapes.
+
+See the [response standard](../standards/api-response-structure.md).

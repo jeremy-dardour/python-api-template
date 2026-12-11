@@ -52,6 +52,7 @@ async def test_default_validation_schema_matches_actual_errors(client: AsyncClie
     assert _object_at(errors, "items")["required"] == ["field", "message", "type"]
     assert set(_object_at(responses, "200", "content")) == {"application/json"}
     assert "422" not in _object_at(paths, "/health", "get", "responses")
+    assert set(_object_at(paths, "/ready", "get", "responses", "503", "content")) == {PROBLEM_JSON}
     assert "#/components/schemas/HTTPValidationError" not in dumps(paths)
 
 

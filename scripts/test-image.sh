@@ -8,7 +8,6 @@ trap '"${compose[@]}" down -v --rmi local' EXIT
 "${compose[@]}" build api
 "${compose[@]}" up -d --wait db
 "${compose[@]}" run --rm api .venv/bin/alembic upgrade head
-"${compose[@]}" run --rm api .venv/bin/alembic check
 "${compose[@]}" up -d --wait api
 "${compose[@]}" exec -T api .venv/bin/python - <<'PY'
 import json

@@ -98,7 +98,7 @@ Type checker
 <a href="https://github.com/j178/prek">prek</a>
 </td>
 <td>
-Pre-commit hooks (ruff + basedpyright)
+Pre-commit hooks (Ruff, architecture checks, basedpyright)
 </td>
 <td>
 <code>prek.toml</code>
