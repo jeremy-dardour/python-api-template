@@ -8,14 +8,14 @@ from app.todos.schemas import TodoRead
 
 
 @pytest.fixture
-def seeded_todos(_database: None, monkeypatch: pytest.MonkeyPatch) -> None:
+def seeded_todos(monkeypatch: pytest.MonkeyPatch) -> None:
     """Seed the migrated database for Todo endpoint tests."""
     path = "seeders/todos.py"
     monkeypatch.setattr("sys.argv", [path])
     _ = run_path(path, run_name="__main__")
 
 
-async def test_new_database_has_no_todos(client: AsyncClient) -> None:
+async def test_empty_database_has_no_todos(client: AsyncClient) -> None:
     response = await client.get("/api/v1/todos")
     assert response.status_code == 200
     assert response.json() == []

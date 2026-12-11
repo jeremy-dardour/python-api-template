@@ -16,7 +16,7 @@ def test_env_file_can_hold_ports_for_other_tools(tmp_path: Path, monkeypatch: py
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("POSTGRES_HOST_PORT", raising=False)
     _ = (tmp_path / ".env").write_text(
-        "POSTGRES_HOST_PORT=5442\nDATABASE_URL=postgresql+psycopg://127.0.0.1:${POSTGRES_HOST_PORT}/todos\n"
+        "POSTGRES_HOST_PORT=5442\nDATABASE_URL=postgresql+psycopg://127.0.0.1:${POSTGRES_HOST_PORT}/app\n"
     )
 
-    assert Settings().require_database_url() == "postgresql+psycopg://127.0.0.1:5442/todos"
+    assert Settings().require_database_url() == "postgresql+psycopg://127.0.0.1:5442/app"

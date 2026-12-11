@@ -156,14 +156,18 @@ just dev
 ### Several worktrees at once
 
 Each worktree needs its own `.env`. Copy `.env.example`, then give `UVICORN_PORT` and `POSTGRES_HOST_PORT` values that
-no other worktree uses. `DATABASE_URL` follows the PostgreSQL port. Compose names the database after the folder, so
-worktrees with different folder names keep separate data. Run `docker compose down -v` before deleting a worktree to
-remove its database. Tests pick free ports themselves and need no setup.
+no other worktree uses. `DATABASE_URL` follows the PostgreSQL port and database name. Compose names each server after
+its folder, so worktrees with different folder names keep separate data. The tests use the worktree's own server. Run
+`docker compose down -v` before deleting a worktree to remove its data.
 
 ### Configuration
 
 Set `DATABASE_URL` to a PostgreSQL connection URL with the `postgresql+psycopg` scheme. Unknown variables in `.env` are
 ignored, so check the spelling if a setting has no effect.
+
+`POSTGRES_DB` names the local database. PostgreSQL creates it only when its volume is empty. After changing the name,
+run `docker compose down -v`, which deletes the local data, then `just db-up` and `just migrate`. To keep existing
+data, set `POSTGRES_DB` to the name the volume was created with.
 
 The production image sets `ENVIRONMENT=production`, disables debug and interactive docs, and requires an explicit
 `DATABASE_URL`. Inject this connection URL into the migration job and API service. Run `.venv/bin/alembic upgrade head`
@@ -176,8 +180,7 @@ To load optional demo data after migrating, run `just seed seeders/todos.py`. To
 You can pass another trusted Python seeder script and its arguments to the same recipe.
 
 `/health` checks the process. `/ready` checks database connectivity and returns 503 when the database is
-unavailable. Database-backed tests require Docker. The pytest fixture starts one disposable PostgreSQL 17 server per
-pytest session, and Alembic migrates a fresh schema for each client fixture. Pure unit tests can run without Docker.
+unavailable.
 
 ## Running Commands
 
@@ -195,15 +198,15 @@ source .venv/bin/activate
 
 ## Testing
 
-Tests live in `tests/`, split into two layers (`unit/` and `api/`). The full rationale,
-TDD workflow, and per-layer responsibilities are documented in
-[docs/standards/testing.md](./docs/standards/testing.md).
+Unit tests in `tests/unit/` need no database. End-to-end tests in `tests/e2e/` use the local PostgreSQL server, in a
+separate database named after `POSTGRES_DB` with a `_test` suffix, so they never touch development data. See the
+[testing standard](docs/standards/testing.md).
 
 ```bash
 just test           # run the whole suite
-just test-unit      # unit tests only
-just test-api       # API (black box) tests only
-just test-coverage  # run the test suite with coverage (Docker required)
+just test-unit      # unit tests only, without Docker
+just test-e2e       # start PostgreSQL and run the end-to-end tests
+just test-coverage  # start PostgreSQL and run the whole suite with coverage
 just test-image     # exercise the production image against disposable PostgreSQL
 ```
 

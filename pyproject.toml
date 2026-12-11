@@ -84,6 +84,8 @@ include = ["src", "tests"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+# Let unit and e2e tests share file names.
+addopts = ["--import-mode=importlib"]
 
 
 [tool.coverage.run]

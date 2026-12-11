@@ -15,7 +15,7 @@ FastAPI, PostgreSQL, SQLAlchemy and Alembic. This repository is public: never co
 
 ## Verify
 
-- Run `just check-all` and `just test` after code changes. Tests need Docker.
+- Run `just check-all` and `just test` after code changes. `just test-unit` runs without Docker.
 - Run `just test-image` after changing the Dockerfile, Compose files, dependencies, settings, or database connection and
   startup code.
 - Pre-commit hooks run on every commit. Fix what they report; never use `--no-verify`.

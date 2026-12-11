@@ -4,7 +4,7 @@ services:
   api:
     build: .
     environment:
-      DATABASE_URL: postgresql+psycopg://app:local@db/todos
+      DATABASE_URL: postgresql+psycopg://app:local@db/${POSTGRES_DB:-app}
     healthcheck:
       test: ["CMD", ".venv/bin/python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/ready', timeout=2).close()"]
       interval: 1s

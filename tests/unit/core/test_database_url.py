@@ -17,7 +17,7 @@ def test_database_url_is_required(configured: str | None, tmp_path: Path, monkey
 
 
 def test_database_url_uses_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    url = "postgresql+psycopg://db/todos"
+    url = "postgresql+psycopg://db/app"
     monkeypatch.setenv("DATABASE_URL", url)
 
     assert Settings().require_database_url() == url

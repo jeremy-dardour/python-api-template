@@ -38,20 +38,28 @@ fix-all:
 check-types:
     uv run basedpyright
 
-test:
-    ENVIRONMENT=development DEBUG=false uv run pytest tests/
+test: test-unit test-e2e
 
 test-unit:
     ENVIRONMENT=development DEBUG=false uv run pytest tests/unit/
 
-test-api:
-    ENVIRONMENT=development DEBUG=false uv run pytest tests/api/
+test-e2e: db-up
+    ENVIRONMENT=development DEBUG=false uv run pytest tests/e2e/
 
-test-coverage:
+test-coverage: db-up
     ENVIRONMENT=development DEBUG=false uv run pytest tests/ --cov=app --cov-report=term-missing --cov-fail-under=90
 
 db-up:
+    #!/usr/bin/env bash
+    set -euo pipefail
     docker compose up -d --wait db
+    # A VM-backed Docker engine can publish the port after the health check passes.
+    for _ in {1..50}; do
+        (: < "/dev/tcp/127.0.0.1/${POSTGRES_HOST_PORT:-5441}") 2>/dev/null && exit
+        sleep 0.2
+    done
+    echo "PostgreSQL is healthy but its port is not reachable" >&2
+    exit 1
 
 migrate:
     uv run alembic upgrade head
