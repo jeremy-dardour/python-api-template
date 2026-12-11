@@ -1,156 +1,50 @@
-# FastAPI Testing Best Practices
+# Testing
 
-## Structure
+Put a test in `tests/e2e/` if it queries the database, and in `tests/unit/` otherwise. Both layers share the
+[HTTP client fixture](../../tests/conftest.py), which calls the app in process.
 
-```
-tests/
-  conftest.py             # shared fixtures (client, db session, factories)
-  unit/                   # mirrors the feature structure
-    {feature}/
-      test_{file}.py      # e.g. tests/unit/todos/test_service.py
-  api/
-    test_{feature}.py     # black box tests per feature, e.g. test_todos.py
-```
+## End-to-end tests
 
----
+For new or changed HTTP behavior, write the contract test first and confirm it fails for the expected reason.
 
-## TDD
+For each endpoint, cover success and the applicable failures, such as invalid input, missing resources, violated
+business rules, and authorization. Assert on the response status and body, relevant headers, and observable side
+effects. A correct status with a wrong body is still a broken endpoint. Assert on what a client can observe, so a
+refactoring that keeps the behavior keeps the tests green.
 
-TDD is the default workflow on this project, applied with different intensity per layer.
+[The fixtures](../../tests/e2e/conftest.py) recreate a separate `_test` database at the start of a run, migrate it once,
+and empty every mapped table after each test. Seed data in the tests that need it. Use dependency overrides through a
+fixture with cleanup when substituting an external service.
 
-### API tests — TDD is mandatory
+## Unit tests
 
-The API contract (endpoint, method, request shape, response shape, status codes) is defined before implementation. Write the test against the spec, watch it fail, implement until it passes. This is the natural TDD loop for HTTP APIs and has no legitimate reason to skip.
+Use unit tests for business rules, pure transformations, and edge cases that are costly to exercise through HTTP. Start
+with a failing test when the inputs and expected results are clear. Keep tests at the layer that owns the behavior and
+use the existing interfaces. Cover thin delegation and routine persistence through end-to-end tests: a unit test for
+each thin layer breaks on every signature change without catching more bugs.
 
-### Unit tests — TDD where the logic is known upfront
+To test a service rule, construct the service with a fake repository: a subclass that returns fixed records. Do not mock
+the SQLAlchemy session. Such a test passes even when the query is wrong.
 
-TDD on unit tests is encouraged a much as possible when the logic is known upfront (a pricing rule, a permission check with clear inputs and outputs).
+HTTP behavior that never queries belongs here too, such as headers, error rendering and OpenAPI. Prefer the real app and
+a stable route such as `/health`. Use a minimal test app when the production app cannot supply the needed configuration
+or route. A unit test that queries by mistake fails, because its database address is a closed port.
 
+## Migrations
 
----
+[The migration test](../../tests/e2e/test_migrations.py) fails when a model changes without a matching migration. Draft
+one with `just migration-generate "description"` and review it before committing.
 
-## Two test layers, distinct responsibilities
+## Pitfalls
 
-### API tests — black box
-
-The API test treats the entire stack as a black box. Given an HTTP input, assert on all observable outputs:
-
-- HTTP response: status code and response body shape
-- DB state: rows created, updated, or deleted as a result of the request
-- External side effects: outbound API calls made, events published, emails sent
-
-```python
-async def test_create_user(client: AsyncClient, db_session: AsyncSession) -> None:
-    response = await client.post("/users/", json={"name": "Jeremy"})
-
-    # HTTP output
-    assert response.status_code == 201
-    assert response.json()["name"] == "Jeremy"
-
-    # DB output
-    user = await db_session.get(User, response.json()["id"])
-    assert user is not None
-    assert user.name == "Jeremy"
-```
-
-API tests require a real database and clean state between tests. They are integration tests by nature — slower to run, but high confidence. Every endpoint must have tests for both happy path and failure cases (see section below).
-
-What API tests do not verify: which internal functions were called, how many queries ran, internal data transformations. Those are implementation details.
-
-### Unit tests — logic only
-
-Unit tests cover functions that contain real logic: branching, calculations, state transitions, complex validation rules. They do not cover a layer by default — they cover logic wherever it lives.
-
-**Test in unit tests:**
-- Complex business rules in services (pricing, permissions, discount logic, state machines)
-- Edge cases that would require expensive or complex setup to trigger at the API level
-- Functions with many input combinations that would cause an explosion of API test scenarios
-- Pure transformation and mapping functions
-
-**Do not write unit tests for:**
-- Service methods that only delegate to a repository and return the result — there is no logic to test
-- Repositories — covered by API tests hitting a real DB
-- Simple schemas — Pydantic validates itself
-- Route handlers — covered by API tests
-
-The question to ask before writing a unit test: *does this function contain logic I cannot cover through the API test?* If the answer is no, the API test is sufficient. Over-testing thin layers is the most common cause of brittle test suites — a method signature change should not require updating three test files.
-
----
-
-## Every endpoint: happy path and failure cases
-
-Every route must have at minimum:
-
-- **Happy path**: valid input, expected success response and side effects
-- **Validation failure** (`422`): missing required fields, wrong types, constraint violations
-- **Not found** (`404`): resource does not exist
-- **Business rule violation** (`400`): valid input that fails a domain rule
-- **Auth boundaries** (`401` / `403`): unauthenticated and unauthorized access where applicable
-
-```python
-# happy path
-async def test_create_user(client: AsyncClient, db_session: AsyncSession) -> None:
-    response = await client.post("/users/", json={"name": "Jeremy"})
-    assert response.status_code == 201
-    assert response.json()["name"] == "Jeremy"
-    user = await db_session.get(User, response.json()["id"])
-    assert user is not None
-
-# validation failure
-async def test_create_user_missing_name(client: AsyncClient) -> None:
-    response = await client.post("/users/", json={})
-    assert response.status_code == 422
-
-# not found
-async def test_get_user_not_found(client: AsyncClient) -> None:
-    response = await client.get("/users/99999")
-    assert response.status_code == 404
-```
-
-
-
-## 1. One shared client fixture
-
-Use the common `AsyncClient` defined in `conftest.py` and inject it via pytest fixtures. Never instantiate the client inside individual tests.
-
----
-
-## 2. Override dependencies explicitly — and always clean up
-
-Use FastAPI's `app.dependency_overrides` to swap out real dependencies for fakes in tests that do not need a real DB or external service. Wrap overrides in a fixture to guarantee cleanup even if a test fails.
-
-```python
-@pytest.fixture
-def override_db(fake_db: FakeDB) -> Generator[None, None, None]:
-    app.dependency_overrides[get_db] = lambda: fake_db
-    yield
-    app.dependency_overrides.clear()
-```
-
-Never leave overrides in place across tests — shared state between tests causes hard-to-debug failures.
-
----
-
-## 3. Never assert only on status code
-
-A 200 with an empty or malformed body is still a broken endpoint.
-
-```python
-# weak
-assert response.status_code == 200
-
-# correct
-assert response.status_code == 200
-assert response.json() == {"message": "hello hello!"}
-```
-
----
-
-## 4. pytest-asyncio in auto mode
-
-Set `asyncio_mode = "auto"` in `pyproject.toml` to avoid decorating every async test with `@pytest.mark.asyncio`. Sync test functions are unaffected.
-
-```toml
-[tool.pytest.ini_options]
-asyncio_mode = "auto"
-```
+- Set overrides on `fastapi_app.dependency_overrides`. `app` is the CORS middleware that wraps `fastapi_app`, and has no
+  overrides.
+- Pass `raise_app_exceptions=False` to `ASGITransport` when asserting on a 500 response. By default HTTPX raises the
+  exception in the test.
+- `capture_logs()` replaces the processor chain, which drops bound values such as `request_id`. Pass
+  `processors=[structlog.contextvars.merge_contextvars]` to keep them.
+- `get_settings()` is cached. Call `get_settings.cache_clear()` after changing environment variables, and again during
+  cleanup. `app.main` reads its settings at import, so build a separate app to test other startup settings.
+- Emptying tables also removes reference data that a migration inserted. Seed that data in a fixture instead.
+- A test that changes the schema must restore it in a `finally` block, because later tests use the same tables.
+- One run at a time can use a worktree's test database. A second run fails or disturbs the first.

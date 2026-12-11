@@ -1,7 +1,8 @@
-from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.core.api import Api
 from app.core.config import get_settings
+from app.core.database import lifespan
 from app.core.exception_handlers import register_exception_handlers
 from app.core.logging import setup_logging
 from app.core.middleware import RequestLoggingMiddleware, SecurityHeadersMiddleware
@@ -20,30 +21,31 @@ setup_logging(
     },
 )
 
-app = FastAPI(
+fastapi_app = Api(
+    lifespan=lifespan,
     title=settings.app_name,
     version=settings.app_version,
     debug=settings.debug,
     docs_url=settings.docs_url,
     redoc_url=settings.redoc_url,
     openapi_url=settings.openapi_url,
+    # The redirect copies the Host header, and points to http:// behind a proxy that terminates TLS.
+    redirect_slashes=False,
 )
 
-app.add_middleware(SecurityHeadersMiddleware, environment=settings.environment)
+fastapi_app.add_middleware(SecurityHeadersMiddleware, environment=settings.environment)
 
-# Default-closed: no origins allowed until CORS_ORIGINS is set.
-app.add_middleware(
-    CORSMiddleware,
+fastapi_app.add_middleware(RequestLoggingMiddleware)
+
+register_exception_handlers(fastapi_app)
+fastapi_app.include_router(health_router)
+fastapi_app.include_router(api_router, prefix=settings.api_prefix)
+
+# Wrap the error renderer as well as the router, so allowed browser origins can read 500s.
+app = CORSMiddleware(
+    fastapi_app,
     allow_origins=settings.cors_origins,
-    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
-
-# Added last so it is the outermost middleware: request_id is bound before any other layer runs,
-# and duration_ms measures the full request rather than only the inner application slice.
-app.add_middleware(RequestLoggingMiddleware)
-
-register_exception_handlers(app)
-app.include_router(health_router)
-app.include_router(api_router, prefix=settings.api_prefix)

@@ -1,3 +1,6 @@
+# Export .env so each worktree can choose its own ports.
+set dotenv-load
+
 setup:
     uv sync
     uv run prek install
@@ -10,6 +13,9 @@ start:
 
 lint:
     uv run ruff check .
+    uv run python scripts/check_structure.py
+    uv run python scripts/check_typing.py src tests scripts migrations seeders
+    uv run python scripts/check_markdown_width.py
 
 lint-fix:
     uv run ruff check . --fix
@@ -32,21 +38,39 @@ fix-all:
 check-types:
     uv run basedpyright
 
-# pytest exit 5 means "no tests collected" — treat it as success so recipes don't fail on empty test dirs.
-# Each recipe uses a bash shebang so $? is captured in the same shell process that ran pytest.
-
-test:
-    #!/usr/bin/env bash
-    uv run pytest tests/; ret=$?; [[ $ret -eq 0 || $ret -eq 5 ]]
+test: test-unit test-e2e
 
 test-unit:
-    #!/usr/bin/env bash
-    uv run pytest tests/unit/; ret=$?; [[ $ret -eq 0 || $ret -eq 5 ]]
+    ENVIRONMENT=development DEBUG=false uv run pytest tests/unit/
 
-test-api:
-    #!/usr/bin/env bash
-    uv run pytest tests/api/; ret=$?; [[ $ret -eq 0 || $ret -eq 5 ]]
+test-e2e: db-up
+    ENVIRONMENT=development DEBUG=false uv run pytest tests/e2e/
 
-test-coverage:
+test-coverage: db-up
+    ENVIRONMENT=development DEBUG=false uv run pytest tests/ --cov=app --cov-report=term-missing --cov-fail-under=90
+
+db-up:
     #!/usr/bin/env bash
-    uv run pytest tests/ --cov=app --cov-report=term-missing --cov-fail-under=90; ret=$?; [[ $ret -eq 0 || $ret -eq 5 ]]
+    set -euo pipefail
+    docker compose up -d --wait db
+    # A VM-backed Docker engine can publish the port after the health check passes.
+    for _ in {1..50}; do
+        (: < "/dev/tcp/127.0.0.1/${POSTGRES_HOST_PORT:-5441}") 2>/dev/null && exit
+        sleep 0.2
+    done
+    echo "PostgreSQL is healthy but its port is not reachable" >&2
+    exit 1
+
+migrate:
+    uv run alembic upgrade head
+
+# Execute a trusted seeder script against DATABASE_URL.
+[positional-arguments]
+seed path *args:
+    uv run --locked python "$@"
+
+migration-generate message:
+    uv run alembic revision --autogenerate -m {{quote(message)}}
+
+test-image:
+    bash scripts/test-image.sh

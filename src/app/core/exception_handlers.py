@@ -1,5 +1,6 @@
+from collections.abc import Mapping, Sequence
 from http import HTTPStatus
-from typing import cast
+from typing import TypeGuard
 
 import structlog
 from fastapi import FastAPI, Request
@@ -8,7 +9,14 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
 from app.core.errors import DomainError
-from app.core.problem_detail import PROBLEM_JSON, FieldError, ProblemDetail, ValidationProblemDetail
+from app.core.middleware import response_headers
+from app.core.problem_detail import (
+    PROBLEM_JSON,
+    REQUEST_VALIDATION_DETAIL,
+    FieldError,
+    ProblemDetail,
+    ValidationProblemDetail,
+)
 
 logger = structlog.stdlib.get_logger()
 
@@ -21,9 +29,17 @@ def _problem_response(problem: ProblemDetail) -> JSONResponse:
     )
 
 
-def _to_field_error(error: dict[str, object]) -> FieldError:
-    location = cast("tuple[str | int, ...]", error.get("loc", ()))
-    field = ".".join(str(part) for part in location)
+def _is_error_record(value: object) -> TypeGuard[Mapping[object, object]]:
+    return isinstance(value, Mapping)
+
+
+def _is_error_location(value: object) -> TypeGuard[Sequence[object]]:
+    return isinstance(value, (tuple, list))
+
+
+def _to_field_error(error: Mapping[object, object]) -> FieldError:
+    location = error.get("loc")
+    field = ".".join(str(part) for part in location) if _is_error_location(location) else ""
     return FieldError(
         field=field,
         message=str(error.get("msg", "")),
@@ -61,23 +77,24 @@ def _handle_http_exception(request: Request, exc: HTTPException) -> JSONResponse
 
 def _handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     """Convert FastAPI request validation errors to Problem Details with per-field errors."""
-    raw_errors = cast("list[dict[str, object]]", exc.errors())
-    field_errors = [_to_field_error(error) for error in raw_errors]
+    raw_errors: Sequence[object] = exc.errors()
+    field_errors = [_to_field_error(error) for error in raw_errors if _is_error_record(error)]
     return _problem_response(
         ValidationProblemDetail(
             title="Validation Error",
             status=422,
-            detail="Request body contains invalid fields.",
+            detail=REQUEST_VALIDATION_DETAIL,
             instance=request.url.path,
             errors=field_errors,
         )
     )
 
 
-def _handle_unhandled_error(request: Request, _exc: Exception) -> JSONResponse:
+def _handle_unhandled_error(request: Request, exc: Exception) -> JSONResponse:
     """Catch-all that logs the traceback and returns a generic 500 with no internals leaked."""
-    logger.exception("unhandled_error", method=request.method, path=request.url.path)
-    return _problem_response(
+    # Starlette runs this handler in a worker thread, where there is no current exception to pick up.
+    logger.error("unhandled_error", method=request.method, path=request.url.path, exc_info=exc)
+    response = _problem_response(
         ProblemDetail(
             title="Internal Server Error",
             status=500,
@@ -85,6 +102,8 @@ def _handle_unhandled_error(request: Request, _exc: Exception) -> JSONResponse:
             instance=request.url.path,
         )
     )
+    response.headers.update(response_headers(request))
+    return response
 
 
 def register_exception_handlers(app: FastAPI) -> None:

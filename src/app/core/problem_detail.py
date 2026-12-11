@@ -1,9 +1,9 @@
-from typing import cast
+from typing import Annotated
 
-from pydantic import BaseModel
-from pydantic.json_schema import JsonSchemaValue
+from pydantic import BaseModel, WithJsonSchema
 
 PROBLEM_JSON = "application/problem+json"
+REQUEST_VALIDATION_DETAIL = "Request validation failed."
 
 
 class ProblemDetail(BaseModel):
@@ -21,16 +21,10 @@ class FieldError(BaseModel):
 
 
 class ValidationProblemDetail(ProblemDetail):
-    errors: list[FieldError]
-
-
-def _validation_problem_schema() -> JsonSchemaValue:
-    schema = ValidationProblemDetail.model_json_schema(mode="serialization")
-    # Inline the only nested model so the response has no document-level reference.
-    properties = cast("dict[str, JsonSchemaValue]", schema["properties"])
-    properties["errors"]["items"] = FieldError.model_json_schema(mode="serialization")
-    del schema["$defs"]
-    return schema
+    # Inline the field schema so it resolves when embedded in an OpenAPI response.
+    errors: list[
+        Annotated[FieldError, WithJsonSchema(FieldError.model_json_schema(mode="serialization"), mode="serialization")]
+    ]
 
 
 NOT_FOUND_RESPONSE_EXAMPLE: dict[str, object] = {
@@ -48,15 +42,30 @@ NOT_FOUND_RESPONSE_EXAMPLE: dict[str, object] = {
     },
 }
 
+SERVICE_UNAVAILABLE_RESPONSE_EXAMPLE: dict[str, object] = {
+    "content": {
+        PROBLEM_JSON: {
+            "schema": ProblemDetail.model_json_schema(mode="serialization"),
+            "example": {
+                "type": "about:blank",
+                "title": "Service Unavailable",
+                "status": 503,
+                "detail": "Database is unavailable.",
+                "instance": "/ready",
+            },
+        }
+    },
+}
+
 VALIDATION_ERROR_RESPONSE_EXAMPLE: dict[str, object] = {
     "content": {
         PROBLEM_JSON: {
-            "schema": _validation_problem_schema(),
+            "schema": ValidationProblemDetail.model_json_schema(mode="serialization"),
             "example": {
                 "type": "about:blank",
                 "title": "Validation Error",
                 "status": 422,
-                "detail": "Request body contains invalid fields.",
+                "detail": REQUEST_VALIDATION_DETAIL,
                 "instance": "/api/v1/resource",
                 "errors": [
                     {

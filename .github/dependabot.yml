@@ -22,7 +22,19 @@ updates:
         update-types:
           - minor
 
-  # GitHub Actions used by the CI workflow.
+  # Base image and uv in the Dockerfile.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: wednesday
+    labels:
+      - dependencies
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+
+  # GitHub Actions used by the workflows.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

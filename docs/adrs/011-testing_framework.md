@@ -1,45 +1,49 @@
-# 011 — Testing Stack: pytest + pytest-asyncio + httpx + pytest-mock
+# ADR 011: Test over HTTP against real PostgreSQL
 
-- **Decision**: pytest + pytest-asyncio + httpx.AsyncClient + pytest-mock + FastAPI dependency_overrides
-- **Date**: 2026-06-13
+**Status:** Accepted (2026-06-13). Amended 2026-12-11.
 
-## Problem
+## Context
 
-A FastAPI application requires three distinct testing concerns: unit testing of business logic in isolation, black-box HTTP-level testing of the API surface, and controlled mocking of dependencies injected via FastAPI's `Depends()` system. These concerns require different tools that must work coherently together in an async-first codebase.
+Most defects in a small API sit where routing, validation, serialization, SQL and migrations meet. Tests need to cover
+those joins and stay independent of each other.
 
-## Alternatives considered
+## Decision
 
-- **pytest** (~13.7k ★, used by 1.6M repositories) — test runner
-- **pytest-asyncio** (~1.6k ★) — async test support
-- **httpx** (~15.3k ★) — async HTTP client and ASGI test transport
-- **pytest-mock** (~2k ★) — mock fixture wrapper
-- **FastAPI `dependency_overrides`** — built-in DI override mechanism
-- **unittest** — built-in test framework, no external dependency
-- **requests + TestClient** — sync-only alternative for API testing
-- **unittest.mock** — built-in mock library, no external dependency
+Use pytest, pytest-asyncio and HTTPX `AsyncClient` with `ASGITransport`. Split the suite by what a test needs:
+
+- **Unit tests** need no database. They include HTTP behavior that never queries.
+- **End-to-end tests** use the local Compose PostgreSQL server, in a database of their own named with a `_test` suffix.
+
+Each end-to-end run recreates that database and applies every Alembic migration once. Every mapped table is emptied
+after each test. The suite also runs `alembic check` to catch models that have drifted from the migrations.
 
 ## Rationale
 
-- **pytest** is the de facto standard for Python testing. Its fixture system, assertion introspection, and plugin ecosystem have no credible competition.
-- **pytest-asyncio** enables `async def test_...` functions natively, consistent with FastAPI's async-first model. Without it, async code must be wrapped in `asyncio.run()` at every test boundary.
-- **httpx.AsyncClient** with the ASGI transport mounts the FastAPI app directly without spinning up a server. It covers both sync and async route handlers transparently at the HTTP protocol level, making a separate sync client redundant.
-- **pytest-mock** provides a `mocker` fixture that wraps `unittest.mock`, integrates naturally with pytest's fixture lifecycle (automatic cleanup, no manual `patch.stop()`), and improves assertion failure messages via pytest introspection.
-- **FastAPI `dependency_overrides`** is the purpose-built mechanism for replacing `Depends()` targets in tests. It requires no additional dependency and integrates with FastAPI's DI resolution directly.
+ASGI requests exercise the whole application in process, for synchronous and asynchronous handlers alike. Building the
+tables from the migrations tests the same path a release uses. Emptying tables lets application code commit as it does
+in production. Recreating the database removes any schema left by another branch, and the suffix keeps development data
+out of reach.
 
-## Rejected alternatives
+## Alternatives
 
-- **unittest**: Verbose class-based structure; no fixture composition; no parametrize ergonomics. No reason to choose it over pytest on a greenfield project.
-- **requests + TestClient**: Sync-only. Using it alongside async tests would require two client patterns in the same codebase. httpx.AsyncClient covers both.
-- **unittest.mock directly**: Functionally equivalent to pytest-mock but requires manual `patcher.start()` / `patcher.stop()` lifecycle management. pytest-mock handles this via fixtures at no extra cost.
+- **SQLite:** needs no server, but differs from PostgreSQL in types, constraints, locking and DDL. Passing tests would
+  say less about production.
+- **Fake repositories everywhere:** fast, but they skip the queries and constraints most likely to be wrong. They suit
+  unit tests of business rules.
+- **A rollback per test:** faster, but the test must own the connection and turn application commits into savepoints.
+  That hides real transaction behavior.
+- **A schema per test:** stronger isolation, but it repeats every migration for each test and relies on `search_path`.
+- **A container per run:** isolates concurrent runs, but adds startup time to each run, and either container code or a
+  library to maintain.
+- **Starlette's `TestClient`:** synchronous, so async tests would need a second client style.
 
 ## Consequences
 
-- `just test` runs `uv run pytest`.
-- `just test-cov` runs pytest with coverage reporting.
-- All test functions are `async def`; pytest-asyncio mode is set to `asyncio_mode = "auto"` in `pyproject.toml` to avoid decorating every test with `@pytest.mark.asyncio`.
-- API tests use `httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://test")` — no live server needed.
-- Dependency injection is overridden per-test via `app.dependency_overrides` in fixtures, cleared in teardown.
-- `mocker` fixture is used for patching callables outside FastAPI's DI system (external clients, utility functions, etc.).
-- testing best practices are defined in [standards/testing](../standards/testing.md).
+Unit tests run without Docker, and end-to-end tests need it. All end-to-end tests share the same tables, so a test that
+changes the schema must restore it. Two runs in one worktree at the same time would collide, while separate worktrees
+use separate servers. Running tests in parallel would need a database per worker. Emptying tables also removes reference
+data inserted by a migration, so tests that need it must seed it.
 
----
+`ASGITransport` does not run the application lifespan, so the fixture enters it explicitly. Process startup and
+networking are covered by the separate image test. See the [testing standard](../standards/testing.md) for how to write
+tests.

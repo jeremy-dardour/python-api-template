@@ -1,82 +1,39 @@
-# FastAPI
+# FastAPI wiring
 
-## Router Registration — fast-api-15.06.2026-routing
+Register feature routers in `app.core.router.api_router`. The app mounts that router with the configured API prefix and
+mounts the infrastructure health router separately.
 
-`main.py` mounts a single `api_router` from `app.core.router`. Feature routers register there and nowhere else.
+## Dependency providers
 
-```
-main.py
-  └── app.core.router.api_router   # one mount, carries prefix from settings
-        ├── app.todos.router
-        └── app.hello_world.router
-```
-
----
-
-## Dependency Injection — fast-api-05.06.2026-DI
-
-See [ADR 013](../adrs/013-dependency_injection.md) for the decision.
-
-### Rule
-
-One provider function per layer lives in the feature's `dependencies.py`. Each provider receives the layer below via `Depends()` and returns a built object. Domain classes (services, repositories) take plain arguments and never carry `Depends` in their signatures.
-
-### Layering
-
-```
-Route          -> Depends(get_todo_service)
-  get_todo_service(repository: TodoRepositoryDep)   # provider, FastAPI-aware
-    get_todo_repository(csv_path: TodosCsvPathDep)  # provider, FastAPI-aware
-      get_todos_csv_path()                          # infrastructure (db session, config, ...)
-```
-
-`TodoService` and `TodoRepository` themselves take plain arguments (a repository, a `Path`) and have no knowledge of FastAPI.
-
-### Pattern
+Define each feature's provider functions and `Annotated[..., Depends(...)]` aliases in `dependencies.py`. A route takes
+the service alias. The service provider takes the repository alias, and the repository provider takes the shared session
+alias. See [the todos providers](../../src/app/todos/dependencies.py) and [ADR
+013](../adrs/013-dependency_injection.md).
 
 ```python
-# dependencies.py — the only FastAPI-aware module in the feature
-def get_todos_csv_path() -> Path:
-    return _TODOS_CSV_PATH
-TodosCsvPathDep = Annotated[Path, Depends(get_todos_csv_path)]
-
-def get_todo_repository(csv_path: TodosCsvPathDep) -> TodoRepository:
-    return TodoRepository(csv_path)
-TodoRepositoryDep = Annotated[TodoRepository, Depends(get_todo_repository)]
-
 def get_todo_service(repository: TodoRepositoryDep) -> TodoService:
     return TodoService(repository)
+
+
 TodoServiceDep = Annotated[TodoService, Depends(get_todo_service)]
-
-# router.py — no construction
-@router.get("")
-def get_todos(service: TodoServiceDep) -> list[TodoRead]:
-    return service.get_all()
 ```
 
-### Rules
+Services and repositories use plain constructor arguments. Keep FastAPI types in the router and provider modules.
 
-- Provider functions and their `Depends` aliases live in `dependencies.py`, one per layer.
-- Service and repository classes take plain arguments; no `Depends` in their constructors.
-- Infrastructure (db session, current user, config, request-scoped context) sits at the bottom of the chain and is the override seam for tests.
-- Primary data stores are seeded with real state in black-box API tests, not overridden. Reserve `app.dependency_overrides` for external services and unit-level handler tests, always cleared via a fixture.
+FastAPI caches `SessionDep` within a request. A service that commits takes the session next to its repositories, and
+they all share one transaction.
 
-### Singletons
+## Resource lifecycle
 
-Use the `lifespan` context manager to initialize shared resources once and attach to `app.state`. Dependencies read from there.
+Initialize shared resources in the app lifespan, attach them to `app.state`, and release them at shutdown. Use a yield
+dependency to acquire and release request-scoped resources. See [the database engine and session
+provider](../../src/app/core/database.py).
 
-```python
-@asynccontextmanager
-async def lifespan(application: FastAPI):
-    application.state.db_pool = await create_pool()
-    application.state.http_client = AsyncClient()
-    yield
-    await application.state.db_pool.close()
-    await application.state.http_client.aclose()
-```
+Limit a yield dependency to opening and closing its resource. Commit in the service: cleanup runs after the response is
+sent, so a commit that fails there would follow a success response.
 
-### Yield dependencies
+## Handlers
 
-Use only for resource lifecycle -- open, yield, close. No logic, no branching. Handle cleanup failures explicitly; they are swallowed silently by default.
+Declare handlers that query the database with `def`. See [sync and async](python.md#sync-and-async).
 
----
+List each feature-specific error in the route's `responses`, so OpenAPI matches what clients receive.

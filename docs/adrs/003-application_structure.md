@@ -1,29 +1,24 @@
-# 003 — Application Structure: Layer-based
+# ADR 003: Group the application by technical layer
 
-- **Decision**: Layer-based structure
-- **Date**: 2026-06-05
+**Status:** Superseded by [ADR 010](010-application_structure_feature_based.md) (2026-06-13). Accepted 2026-06-05.
 
-## Problem
+## Context
 
-An unstructured project develops coupling quickly -- routes that contain SQL, business logic scattered across files, no clear ownership of where each concern lives. Without an upfront organizing principle the codebase becomes hard to navigate, test, and hand off.
+The template starts with no known domains and needs a predictable layout.
 
-## Alternatives considered
+## Decision
 
-- Feature-based structure (vertical slices per domain)
+Group routers, services, repositories, schemas and models in separate top-level directories.
 
 ## Rationale
 
-- Layer-based structure is the natural starting point for a generic API template: the domains are unknown, so organizing by technical responsibility (routing, business logic, data access) is the only stable axis.
-- Enforces clear dependency direction: routers call services, services call repositories, no cross-layer bypasses.
-- Lower cognitive overhead when the number of domains is small -- feature slices add indirection without benefit at that scale.
-- Re-evaluate toward feature-based if the app grows beyond ~5 domains, at which point the horizontal layers become harder to navigate than vertical slices.
+With no domains to organize around, technical responsibility is the only stable axis. Dependencies run one way:
+routers call services, and services call repositories.
 
-## Rejected alternatives
+## Alternatives
 
-- **Feature-based**: Better for large, domain-rich apps but introduces upfront structure that is speculative for a blank-slate template.
+- **Group by feature:** better for an application with many domains, but speculative while there are none.
 
 ## Consequences
 
-- Source lives under `src/app/` organized as: `routers/`, `services/`, `repositories/`, `schemas/`, `models/`, `core/`.
-- Each layer has strict "must not contain" rules -- see [standards/structure.md](../standards/structure.md).
-- When a domain grows complex enough that its layer files dwarf all others, that is the signal to extract it into a feature slice.
+Working on one feature means visiting several directories. Reconsider when that cost becomes visible.
