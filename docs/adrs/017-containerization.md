@@ -8,8 +8,9 @@ Deployments need an image that contains the locked dependencies, starts quickly 
 
 ## Decision
 
-Build a single-stage image from `python:3.13-slim` with a pinned uv version. Install dependencies in their own layer,
-run as a system user, and start the installed Uvicorn directly with production settings.
+Build the image from `python:3.13-slim`, with uv copied from a pinned version of its official image. Install
+dependencies in their own layer, run as a system user, and start the installed Uvicorn directly with production
+settings.
 
 ## Rationale
 
@@ -18,8 +19,8 @@ environment avoids any package resolution at boot. The runtime user does not own
 
 ## Alternatives
 
-- **A multi-stage build:** there is no compiler toolchain to leave behind today. Reconsider it if a dependency needs
-  one.
+- **A separate build stage for dependencies:** there is no compiler toolchain to leave behind today. Reconsider it if a
+  dependency needs one.
 - **`uv run` as the entrypoint:** checks the environment at boot and may try to write to it.
 - **A Docker `HEALTHCHECK`:** Kubernetes ignores it and uses its own probes. Plain Docker users can add one in
   Compose.
@@ -28,8 +29,8 @@ environment avoids any package resolution at boot. The runtime user does not own
 ## Consequences
 
 The lockfile fixes Python dependencies, but two builds can differ. The base tag moves as Debian and Python patch
-releases land, and the build backend is not locked. Dependabot watches the base image. It reads only `FROM` lines, so
-the uv version in `COPY --from` is updated by hand.
+releases land, and the build backend is not locked. Dependabot watches the base image and uv. It reads only `FROM`
+lines, which is why uv has its own stage.
 
 Each container runs one Uvicorn process, so scale by adding replicas. The deployment supplies `DATABASE_URL`, runs
 migrations first, and probes `/health` for liveness and `/ready` for database connectivity. See [ADR

@@ -22,7 +22,7 @@ updates:
         update-types:
           - minor
 
-  # Base image in the Dockerfile.
+  # Base image and uv in the Dockerfile.
   - package-ecosystem: "docker"
     directory: "/"
     schedule:

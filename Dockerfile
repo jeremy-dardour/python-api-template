@@ -1,7 +1,9 @@
-# Pinned base image and uv for reproducible builds; bump deliberately.
+# Dependabot reads only FROM lines, so uv needs its own stage to receive updates.
+FROM ghcr.io/astral-sh/uv:0.13.14 AS uv
+
 FROM python:3.13-slim
 
-COPY --from=ghcr.io/astral-sh/uv:0.6.13 /uv /usr/local/bin/uv
+COPY --from=uv /uv /usr/local/bin/uv
 
 # PYTHONUNBUFFERED: stream logs straight to stdout (the structured logging relies on this).
 # PYTHONDONTWRITEBYTECODE: no .pyc writes at runtime, so the image stays read-only friendly.
