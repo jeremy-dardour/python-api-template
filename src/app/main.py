@@ -21,7 +21,7 @@ setup_logging(
     },
 )
 
-api = Api(
+fastapi_app = Api(
     lifespan=lifespan,
     title=settings.app_name,
     version=settings.app_version,
@@ -33,17 +33,17 @@ api = Api(
     redirect_slashes=False,
 )
 
-api.add_middleware(SecurityHeadersMiddleware, environment=settings.environment)
+fastapi_app.add_middleware(SecurityHeadersMiddleware, environment=settings.environment)
 
-api.add_middleware(RequestLoggingMiddleware)
+fastapi_app.add_middleware(RequestLoggingMiddleware)
 
-register_exception_handlers(api)
-api.include_router(health_router)
-api.include_router(api_router, prefix=settings.api_prefix)
+register_exception_handlers(fastapi_app)
+fastapi_app.include_router(health_router)
+fastapi_app.include_router(api_router, prefix=settings.api_prefix)
 
 # Wrap the error renderer as well as the router, so allowed browser origins can read 500s.
 app = CORSMiddleware(
-    api,
+    fastapi_app,
     allow_origins=settings.cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],

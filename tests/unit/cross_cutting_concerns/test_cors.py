@@ -2,7 +2,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.core.database import get_session
-from app.main import api, app
+from app.main import app, fastapi_app
 
 
 @pytest.mark.parametrize("origin", ["https://allowed.example", "https://other.example"])
@@ -11,7 +11,7 @@ async def test_cors_on_unhandled_error(origin: str, monkeypatch: pytest.MonkeyPa
         raise RuntimeError("Storage unavailable")
 
     monkeypatch.setattr(app, "allow_origins", ["https://allowed.example"])
-    monkeypatch.setitem(api.dependency_overrides, get_session, unavailable)
+    monkeypatch.setitem(fastapi_app.dependency_overrides, get_session, unavailable)
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         response = await client.get("/api/v1/todos", headers={"Origin": origin, "X-Request-ID": "cors-test"})

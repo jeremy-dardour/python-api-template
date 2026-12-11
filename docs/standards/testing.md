@@ -37,7 +37,8 @@ one with `just migration-generate "description"` and review it before committing
 
 ## Pitfalls
 
-- Set overrides on `api.dependency_overrides`. `app` is the CORS middleware that wraps `api`, and has no overrides.
+- Set overrides on `fastapi_app.dependency_overrides`. `app` is the CORS middleware that wraps `fastapi_app`, and has no
+  overrides.
 - Pass `raise_app_exceptions=False` to `ASGITransport` when asserting on a 500 response. By default HTTPX raises the
   exception in the test.
 - `capture_logs()` replaces the processor chain, which drops bound values such as `request_id`. Pass

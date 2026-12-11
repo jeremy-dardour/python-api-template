@@ -4,7 +4,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.core.config import get_settings
-from app.main import api, app
+from app.main import app, fastapi_app
 
 
 @pytest.fixture
@@ -25,7 +25,7 @@ def configured_database(database_url: str, monkeypatch: pytest.MonkeyPatch) -> G
 @pytest.fixture
 async def client() -> AsyncGenerator[AsyncClient]:
     async with (
-        api.router.lifespan_context(api),
+        fastapi_app.router.lifespan_context(fastapi_app),
         AsyncClient(
             transport=ASGITransport(app=app),
             base_url="http://test",
