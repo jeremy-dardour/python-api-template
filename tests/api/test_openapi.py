@@ -2,7 +2,7 @@
 
 from httpx import AsyncClient
 
-from app.core.openapi import Api
+from app.core.api import Api
 from app.core.problem_detail import PROBLEM_JSON
 
 

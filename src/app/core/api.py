@@ -13,6 +13,8 @@ _FASTAPI_VALIDATION_RESPONSE = {
 
 
 class Api(FastAPI):
+    """FastAPI application with the project's OpenAPI response contract."""
+
     @override
     def openapi(self) -> JsonSchemaValue:
         """Publish the global request-validation handler's contract on validated routes."""
