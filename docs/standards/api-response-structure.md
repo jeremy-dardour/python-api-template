@@ -4,7 +4,8 @@ See [ADR 015](../adrs/015-response_structure.md) for the decision.
 
 ## Principle
 
-Success responses return bare domain models. Error responses use RFC 9457 (Problem Details). Metadata goes in HTTP headers.
+Success responses return bare domain models. Error responses use RFC 9457 (Problem Details). Metadata goes in HTTP
+headers.
 
 ## Success responses
 
@@ -33,7 +34,8 @@ class PaginatedResponse(BaseModel, Generic[T]):
 
 ## Domain exception hierarchy
 
-Exceptions live in `app.core.errors`. They are purely domain concepts with no HTTP knowledge. Naming follows Python convention: `Error` suffix for all domain exceptions.
+Exceptions live in `app.core.errors`. They are purely domain concepts with no HTTP knowledge. Naming follows Python
+convention: `Error` suffix for all domain exceptions.
 
 ```
 DomainError(Exception)          # abstract base, cannot be raised directly
@@ -45,11 +47,14 @@ DomainError(Exception)          # abstract base, cannot be raised directly
 
 `DomainError` is abstract. Raising it directly is a `TypeError`. Extend with a specific subclass.
 
-Each error class carries `status`, `title`, and `detail`. The `status` and `title` are class-level defaults. The `detail` message is set per instance for entity-specific context. The exception handler reads these directly -- no separate mapping needed.
+Each error class carries `status`, `title`, and `detail`. The `status` and `title` are class-level defaults. The
+`detail` message is set per instance for entity-specific context. The exception handler reads these directly -- no
+separate mapping needed.
 
 ## Error responses (RFC 9457)
 
-All errors conform to Problem Details. Content-Type: `application/problem+json`. The `type` field defaults to `"about:blank"` per RFC 9457, meaning the type is identified solely by the status code.
+All errors conform to Problem Details. Content-Type: `application/problem+json`. The `type` field defaults to
+`"about:blank"` per RFC 9457, meaning the type is identified solely by the status code.
 
 ```json
 // 404 Not Found
@@ -66,7 +71,7 @@ All errors conform to Problem Details. Content-Type: `application/problem+json`.
   "type": "about:blank",
   "title": "Validation Error",
   "status": 422,
-  "detail": "Request body contains invalid fields.",
+  "detail": "Request validation failed.",
   "errors": [
     {
       "field": "body.name",
@@ -109,13 +114,15 @@ Service raises DomainError
 
 Subclasses of registered domain errors inherit the parent's status mapping via MRO traversal.
 
-Validation error `field` values include the source prefix: `body.name`, `path.item_id`, `query.page`. Clients can split on the first dot to separate source from field name.
+Validation error `field` values include the source prefix: `body.name`, `path.item_id`, `query.page`. Clients can split
+on the first dot to separate source from field name.
 
 `register_exception_handlers(app)` in `app.core.exception_handlers` wires all handlers. Called once from `main.py`.
 
 ## Response models
 
 - `ProblemDetail`: base Pydantic model with the five RFC 9457 fields (`type`, `title`, `status`, `detail`, `instance`).
-- `ValidationProblemDetail(ProblemDetail)`: adds `errors: list[FieldError]` for structured per-field validation info from Pydantic.
+- `ValidationProblemDetail(ProblemDetail)`: adds `errors: list[FieldError]` for structured per-field validation info
+  from Pydantic.
 
 Extensions are added as subclasses, not optional fields on the base.

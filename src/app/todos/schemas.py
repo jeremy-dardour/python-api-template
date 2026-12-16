@@ -5,11 +5,7 @@ from pydantic import BaseModel
 from app.todos.models import TodoStatus
 
 
-class TodoBase(BaseModel):
+class TodoRead(BaseModel):
     id: UUID
     name: str
     status: TodoStatus
-
-
-class TodoRead(TodoBase):
-    pass

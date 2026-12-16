@@ -1,26 +1,28 @@
-# 013 — Dependency Injection: Provider-function chain
+# ADR 013: Wire dependencies with provider functions
 
-- **Decision**: One FastAPI provider function per layer in the feature's `dependencies.py`. Domain classes stay FastAPI-free.
-- **Date**: 2026-06-13
+**Status:** Accepted (2026-06-13)
 
-## Problem
+## Context
 
-Where does FastAPI's `Depends()` stop and plain Python begin? Two common failures: `Depends()` inside service/repository constructors (couples domain to FastAPI), or hand-wiring the whole graph in every route handler (boilerplate in the HTTP layer).
+Routes need request-scoped resources, while services and repositories should be usable from plain Python.
+
+## Decision
+
+Build repositories and services with provider functions in each feature's `dependencies.py`. Routes ask for the
+service alias, and FastAPI resolves the rest. Service and repository constructors take plain arguments.
 
 ## Rationale
 
-- Domain classes take plain arguments, no `Depends` in their signatures, so they are unit-testable with no app.
-- `dependencies.py` is the only FastAPI-aware module per feature: one provider per layer, each depending on the layer below.
-- Routes depend only on the top of the chain (the service alias); FastAPI resolves the rest.
-- Test seam is `app.dependency_overrides` at the needed altitude (infra for integration, service for handler tests), always cleared via a fixture.
+FastAPI manages request lifetimes in one wiring module per feature. A script or unit test can construct the same
+classes directly.
 
-## Rejected alternatives
+## Alternatives
 
-- **`Depends()` in constructors**: makes domain classes unconstructible without FastAPI.
-- **Instantiate the graph in the handler**: leaks construction into the HTTP boundary and repeats wiring per route.
+- **`Depends()` in service or repository constructors:** ties those classes to FastAPI.
+- **Building the objects in each route:** puts construction in the HTTP layer and repeats it per endpoint.
 
 ## Consequences
 
-- Each `dependencies.py` holds a provider plus an `Annotated[..., Depends(...)]` alias per layer.
-- Infra providers (data source, db session, config) are the override seam; primary data stores are seeded with real state in black-box tests, not overridden.
-- Supersedes the DI guidance in the FastAPI standard that forbade services in `Depends()` and prescribed handler-side instantiation.
+Each layer adds a small provider and an `Annotated` alias. Tests can replace any provider through
+`dependency_overrides`. The liveness route takes no provider, so probing it never opens a database session. See the
+[FastAPI wiring standard](../standards/fast-api.md).
