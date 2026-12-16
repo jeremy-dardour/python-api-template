@@ -1,42 +1,40 @@
-# 015 — Response Structure: RFC 9457 errors, bare domain models for success
+# ADR 015: Return bare successes and Problem Details errors
 
-- **Decision**: HTTP error handlers use RFC 9457 Problem Details with `application/problem+json`. Success responses return bare domain models. Metadata lives in HTTP headers.
-- **Date**: 2026-06-16
+**Status:** Accepted (2026-06-16). Amended 2026-12-11.
 
-## Problem
+## Context
 
-Projects built from this template need a documented response contract. Clients should be able to handle common errors across endpoints and identify which fields failed request validation.
+Clients need predictable success bodies, field-level validation feedback and one way to read errors.
 
-## Alternatives considered
+## Decision
 
-- **RFC 9457 errors + bare domain models** (chosen)
-- **RFC 9457 errors + custom `ApiResponse[T]` success envelope** (`{"data": ..., "meta": {...}}`)
-- **JSON:API** — standard covering success and error shapes
-- **FastAPI defaults only** — JSON errors with a `detail` member, bare models for success
+Return the declared response type directly on success, without an envelope. Return errors as [RFC
+9457](https://www.rfc-editor.org/rfc/rfc9457.html) Problem Details with `application/problem+json`. Put HTTP metadata
+in headers. Pagination totals and cursors are part of the result, so they belong in the body.
 
 ## Rationale
 
-- **A shared error shape helps clients reuse error handling.** Clients can parse the same core fields for domain, HTTP, and request validation errors. The request validation response adds an `errors` array with the field location, message, and error type so clients can display field-level feedback.
-- **HTTP headers are the correct home for metadata.** `X-Request-Id`, `Link` (RFC 8288 pagination), `Deprecation` (RFC 8594), `Date`, and `RateLimit-*` headers exist precisely for this purpose. Duplicating them in a JSON envelope ignores HTTP semantics.
-- **No envelope means no fight with FastAPI.** `response_model` works natively, OpenAPI schemas reflect the actual domain types, and clients deserialize directly into typed objects without unwrapping.
-- **RFC 9457 defines a standard format for HTTP errors.** It supplies the core fields, an extension mechanism, and the registered `application/problem+json` media type. The template uses an extension for field-level validation details. [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html)
+Clients deserialize successes straight into their own types, and OpenAPI shows those types without a wrapper. Every
+error shares the same core fields. Request validation adds an `errors` list with the location, message and type of
+each problem.
 
-## Rejected alternatives
+## Alternatives
 
-- **`ApiResponse[T]` success envelope**: Creates a disparity — standard for errors, bespoke for success. The metadata it carries belongs in HTTP headers. Forces every client to unwrap `data` and makes OpenAPI schemas indirect.
-- **JSON:API**: Heavyweight. Imposes a resource/relationship model, specific query parameter conventions, and compound document structure. Solves problems (hypermedia, content negotiation) this API doesn't have. Adopting it for the envelope alone is disproportionate.
-- **OData**: Even heavier than JSON:API. Designed for queryable enterprise data services, not general-purpose APIs.
-- **FastAPI defaults only** are viable. A client can handle both ordinary HTTP errors and validation errors in one parser by interpreting the different shapes of `detail`. The template chooses a shared set of core fields and a separate, documented `errors` extension for request validation. [FastAPI error handling](https://fastapi.tiangolo.com/tutorial/handling-errors/)
+- **A `{"data": ..., "meta": ...}` envelope:** makes every client unwrap the body, for metadata that headers can
+  carry.
+- **JSON:API:** brings a resource model, query conventions and compound documents that this API does not need.
+- **FastAPI defaults:** workable, but `detail` is a string for some errors and a list for others.
 
 ## Consequences
 
-- The registered exception handlers emit Problem Details with `application/problem+json` and default `type` to `"about:blank"`
-- The Todo detail route declares its 404 and 422 schemas in OpenAPI under `application/problem+json`. Routes declare their error responses alongside their success responses.
-- Success responses return domain Pydantic models directly — no wrapper
-- `app.core.exception_handlers` builds Problem Details from the status, title, and detail carried by domain exceptions
-- `ProblemDetail` base model covers standard errors; `ValidationProblemDetail` subclass adds structured `errors` field for validation
-- FastAPI's `RequestValidationError` is overridden to emit `ValidationProblemDetail` with per-field error details
-- Catch-all handler returns generic 500 and logs the traceback
-- Paginated list endpoints use a typed response model (e.g., `PaginatedResponse[T]`) with cursor/total fields — this is domain data, not metadata
+Handlers and OpenAPI can drift apart, so tests should check both. The application publishes the request validation 422
+centrally. Routes declare their own errors, such as the 404 for a missing todo and the 503 from `/ready`.
 
----
+Every error uses `about:blank` as its `type`, so clients can only branch on the status code. Define specific types if
+they need to tell apart two errors with the same status. Two limits follow for 422 responses:
+
+- The title is "Validation Error", although the RFC recommends the standard status phrase for `about:blank`.
+- A broken business rule (`DomainValidationError`) also returns 422, but without `errors`. A route that raises it must
+  declare a 422 response that covers both shapes.
+
+See the [response standard](../standards/api-response-structure.md).

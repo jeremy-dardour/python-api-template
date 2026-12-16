@@ -1,6 +1,8 @@
 ---
 name: commit
-description: Stage and commit changes to this repository following the project's commit format. Use when the user asks to commit, stage changes, or create a git commit.
+description: >-
+  Stage and commit changes to this repository following the project's commit format. Use when the user asks to commit,
+  stage changes, or create a git commit.
 ---
 
 # Commit

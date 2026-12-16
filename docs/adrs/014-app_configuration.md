@@ -1,36 +1,28 @@
-# 006 — Configuration: pydantic-settings
+# ADR 014: Load typed settings with pydantic-settings
 
-- **Decision**: pydantic-settings with BaseSettings
-- **Date**: 2026-06-13
+**Status:** Accepted (2026-06-13). Amended 2026-12-11.
 
-## Problem
+## Context
 
-Application configuration must be sourced from environment variables to follow 12-factor app principles. Values must be typed, validated, and have sensible defaults — not read as raw strings via `os.environ` scattered across the codebase.
+Configuration comes from the environment. It should be typed, validated and read in one place.
 
-## Alternatives considered
+## Decision
 
-- **pydantic-settings** (~2.9k ★, ~5M downloads/month)
-- **pydantic BaseModel** (bundled with pydantic)
-- **python-dotenv** (~4.5k ★, ~30M downloads/month)
-- **dynaconf** (~3.6k ★, ~500k downloads/month)
+Declare settings in one pydantic-settings model and read them through the cached `get_settings()` provider.
 
 ## Rationale
 
-- Environment variables are read, validated, and typed automatically from field declarations — no manual parsing
-- `.env` file support built in for local development, with no code change needed for production (env vars take precedence)
-- Single `settings` instance in `core/config.py` is the only entry point for configuration across the entire codebase
-- Already part of the Pydantic ecosystem — no new mental model to learn
+The model parses environment variables into typed fields and can validate combinations of them. It reads a local
+`.env` file for development, and real environment variables take precedence. Pydantic is already a dependency.
 
-## Rejected alternatives
+## Alternatives
 
-- **pydantic BaseModel**: Reads from Python dicts, not environment variables. Would require manual `os.environ` calls to populate it, defeating the purpose.
-- **python-dotenv**: Only loads `.env` into `os.environ` — no typing, no validation, no defaults. Solving a subset of the problem.
-- **dynaconf**: More powerful (multiple sources, environments, layered config) but significantly more complex. That complexity is not warranted for an API service with straightforward config needs.
+- **A plain Pydantic model:** would need code to read the environment.
+- **python-dotenv:** loads `.env` files but does not type or validate values.
+- **dynaconf:** supports layered sources and environments, which is more than one service needs.
 
 ## Consequences
 
-- All configuration is accessed via `from app.core.config import settings` — direct `os.environ` calls are forbidden
-- `.env` is gitignored; `.env.example` is committed with all keys and no values
-- In production, environment variables are injected by the platform — no `.env` file is used or needed
-
----
+Every environment requires `DATABASE_URL` when the application starts. The field itself is optional, so code that
+needs no database can be imported and tested without it. Production also rejects `DEBUG=true`. Settings are cached per
+process, so a change needs a restart and tests must clear the cache.
